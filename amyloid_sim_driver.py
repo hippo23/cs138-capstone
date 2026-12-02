@@ -118,7 +118,8 @@ def amyloid_simulation_driver(args):
             max_seed_value=args.max_seed_value,
             min_seed_value=args.min_seed_value,
             target_time=args.target_time,
-            gpu=args.use_gpu
+            gpu=args.use_gpu,
+            save_frames=[frame for frame in args.save_frames if 0 < frame < args.target_time]
         )
     except Exception as e:
         print(f"ERROR: Failed to initialize AmyloidSimulation. {e}")
@@ -152,7 +153,7 @@ def amyloid_simulation_driver(args):
     print("\n--- Visualizing and Saving Results ---")
     try:
         _ = sim.visualize_results(
-            results=results, affine=mask_img.affine, save_final_frame=True, output_path=args.output_path
+            results=results, affine=mask_img.affine, output_path=args.output_path
         )
 
     except ImportError as e:
@@ -191,6 +192,7 @@ if __name__ == "__main__":
     sim_run_group.add_argument("--target-time", type=float, default=1, help="Target simulation time (years) for adaptive timestep stop.")
     sim_run_group.add_argument("--min-seed-value", type=float, default=0.05, help="Maximum possible initial concentration of amyloid inside the seeding region.")
     sim_run_group.add_argument("--max-seed-value", type=float, default=0.001, help="Minimum possible initial concentration of amyloid inside seeding region.")
+    sim_run_group.add_argument("--save-frames", nargs="+", type=int, help="What frames to save before final one.")
 
     sim_core_group = parser.add_argument_group('Simulation Core Arguments')
     sim_core_group.add_argument("--wm-axn-diff", type=float, default=3.0, help="Axonal diffusion for white matter in cm^2/year.")

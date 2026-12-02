@@ -1,6 +1,9 @@
 import time
 import numpy as np
 import nibabel as nib
+import tempfile
+import os
+import zipfile
 from compute_explicit_spread_step import compute_explicit_ftcs_step, compute_explicit_ftcs_step_slope
 from scipy.ndimage import gaussian_filter as np_gaussian_filter
 from amyloid_helpers import harmonic_mean_8_corners, get_array_module
@@ -15,7 +18,7 @@ except ImportError:
 np.random.seed(24)
 
 class AmyloidSimulation:
-    def __init__(self, valid_mask, fiber, seed_mask, wm_mask, gm_mask, max_seed_value=0.05, min_seed_value=0.001, wm_ext = 1.5, wm_axn = 24.0, wm_alpha = 0.6, gm_ext = 1.5, gm_axn = 0.0, gm_alpha = 0.3, stability_factor=0.6, target_time=1.0, gpu=False):
+    def __init__(self, valid_mask, fiber, seed_mask, wm_mask, gm_mask, max_seed_value=0.05, min_seed_value=0.001, wm_ext = 1.5, wm_axn = 24.0, wm_alpha = 0.6, gm_ext = 1.5, gm_axn = 0.0, gm_alpha = 0.3, stability_factor=0.6, target_time=1.0, gpu=False, save_frames=[]):
 
         """
         Parameters:
@@ -156,6 +159,9 @@ class AmyloidSimulation:
         print(f'\u0394t = {self.dt}')
         self.current_step = 0
 
+        # extra stuff for saving results
+        self.save_frames = save_frames
+
     def explicit_ftcs(self):
         self.c = compute_explicit_ftcs_step(
                     self.c, self.valid_mask, self.wm_mask, self.gm_mask,
@@ -244,6 +250,10 @@ class AmyloidSimulation:
                     f"Max Concentration: {max_c:.10f}"
                 )
 
+            if len(self.save_frames) > 0 and total_time >= self.save_frames[0]:
+                self.save_frames.pop(0) 
+                results.append(self.c.copy())
+
             if total_time >= self.target_time:
                 print(f" Simulation time reached target time {self.target_time} years. Stopping.")
                 # Ensure the very last state is saved if stopping due to time
@@ -258,14 +268,26 @@ class AmyloidSimulation:
 
         return results, time_steps_list
 
-    def visualize_results(self, results, affine, save_final_frame=False, output_path=None):
-        final_frame = self.xp.asarray(results[-1], dtype=self.xp.float32)
-        if hasattr(final_frame, "get"):
-            final_frame = final_frame.get()
 
-        if save_final_frame and output_path:
-            img = nib.Nifti1Image(final_frame, affine)
-            nib.save(img, output_path)
+    def visualize_results(self, results, affine, output_path=None):
+        if not output_path:
+            return None
 
-            print(f"Saved final frame to {output_path}")
-            return output_path
+        zip_path = f"{output_path}.zip"
+        base_name = os.path.basename(output_path)
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zipf:
+                for index, frame in enumerate(results):
+                    if hasattr(frame, "get"):
+                        frame = frame.get()
+
+                    frame_filename = f"{base_name}_{index}.nii.gz"
+                    temp_file_path = os.path.join(tmp_dir, frame_filename)
+
+                    img = nib.Nifti1Image(frame, affine)
+                    nib.save(img, temp_file_path)
+                    zipf.write(temp_file_path, arcname=frame_filename)
+
+        print(f"Saved {len(results)} frames to {zip_path}")
+        return zip_path
