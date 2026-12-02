@@ -206,13 +206,13 @@ class AmyloidSimulation:
                     self.dz, self.dt
         )
 
-        self.c = self.c + (1/6) * (k1 + 2 * k2 + 2 * k3 + k4)
+        self.c = self.c + (self.dt/6) * (k1 + 2 * k2 + 2 * k3 + k4)
 
     def implicit_euler():
         ...
 
     # TODO
-    def run_simulation(self, output_freq=100, method=1):
+    def run_simulation(self, output_freq=100, method=0):
         results = []
         time_steps_list = []
         total_time = 0.0
