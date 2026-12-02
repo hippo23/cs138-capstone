@@ -9,7 +9,7 @@ from amyloid_sim_class import AmyloidSimulation
 
 try:
     import cupy as _cp
-    cp.random.seed(24)
+    _cp.random.seed(24)
 except ImportError:
     _cp = np
 
@@ -111,6 +111,10 @@ def amyloid_simulation_driver(args):
             seed_mask=seed_mask,
             wm_mask=wm_mask,
             gm_mask=gm_mask,
+            wm_ext=args.wm_ext_diff,
+            wm_axn=args.wm_axn_diff,
+            gm_ext=args.gm_ext_diff,
+            gm_axn=args.gm_axn_diff,
             max_seed_value=args.max_seed_value,
             min_seed_value=args.min_seed_value,
             target_time=args.target_time,
@@ -187,6 +191,12 @@ if __name__ == "__main__":
     sim_run_group.add_argument("--target-time", type=float, default=1, help="Target simulation time (years) for adaptive timestep stop.")
     sim_run_group.add_argument("--min-seed-value", type=float, default=0.05, help="Maximum possible initial concentration of amyloid inside the seeding region.")
     sim_run_group.add_argument("--max-seed-value", type=float, default=0.001, help="Minimum possible initial concentration of amyloid inside seeding region.")
+
+    sim_core_group = parser.add_argument_group('Simulation Core Arguments')
+    sim_core_group.add_argument("--wm-axn-diff", type=float, default=3.0, help="Axonal diffusion for white matter in cm^2/year.")
+    sim_core_group.add_argument("--wm-ext-diff", type=float, default=1.5, help="Extracellular diffusion for white matter in cm^2/year.")
+    sim_core_group.add_argument("--gm-axn-diff", type=float, default=0.0, help="Axonal diffusion for gray matter in cm^2/year.")
+    sim_core_group.add_argument("--gm-ext-diff", type=float, default=1.5, help="Extracellular diffusion for gray matter in cm^2/year.")
 
     # Simulation Dependency arguments
     sim_dep_group = parser.add_argument_group('Simulation Dependencies')

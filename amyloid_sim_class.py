@@ -212,7 +212,7 @@ class AmyloidSimulation:
         ...
 
     # TODO
-    def run_simulation(self, output_freq=100, method=0):
+    def run_simulation(self, output_freq=100, method=1):
         results = []
         time_steps_list = []
         total_time = 0.0
@@ -260,6 +260,8 @@ class AmyloidSimulation:
 
     def visualize_results(self, results, affine, save_final_frame=False, output_path=None):
         final_frame = self.xp.asarray(results[-1], dtype=self.xp.float32)
+        if hasattr(final_frame, "get"):
+            final_frame = final_frame.get()
 
         if save_final_frame and output_path:
             img = nib.Nifti1Image(final_frame, affine)
