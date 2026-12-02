@@ -1,7 +1,7 @@
 import time
 import numpy as np
 import nibabel as nib
-from compute_explicit_spread_step import compute_explicit_ftcs_step
+from compute_explicit_spread_step import compute_explicit_ftcs_step, compute_explicit_ftcs_step_slope
 from scipy.ndimage import gaussian_filter as np_gaussian_filter
 from amyloid_helpers import harmonic_mean_8_corners, get_array_module
 
@@ -168,7 +168,7 @@ class AmyloidSimulation:
     def runge_kutta(self):
         # NOTE: I'm not sure if this is the correct way, but I'm pretty sure Runge-Kutta is just the
         # same step but weighed four times with slightly different c.
-        k1 = compute_explicit_ftcs_step(
+        k1 = compute_explicit_ftcs_step_slope(
                     self.c, self.valid_mask, self.wm_mask, self.gm_mask,
                     self.wm_alpha, self.gm_alpha, self.diff_ppp, self.diff_mpp,
                     self.diff_pmp, self.diff_ppm, self.diff_mmp, self.diff_mpm,
@@ -178,7 +178,7 @@ class AmyloidSimulation:
 
         rk2_c = self.c + 0.5 * self.dt * k1
 
-        k2 = compute_explicit_ftcs_step(
+        k2 = compute_explicit_ftcs_step_slope(
                     rk2_c, self.valid_mask, self.wm_mask, self.gm_mask,
                     self.wm_alpha, self.gm_alpha, self.diff_ppp, self.diff_mpp,
                     self.diff_pmp, self.diff_ppm, self.diff_mmp, self.diff_mpm,
@@ -188,7 +188,7 @@ class AmyloidSimulation:
 
         rk3_c = self.c + 0.5 * self.dt * k2
 
-        k3 = compute_explicit_ftcs_step(
+        k3 = compute_explicit_ftcs_step_slope(
                     rk3_c, self.valid_mask, self.wm_mask, self.gm_mask,
                     self.wm_alpha, self.gm_alpha, self.diff_ppp, self.diff_mpp,
                     self.diff_pmp, self.diff_ppm, self.diff_mmp, self.diff_mpm,
@@ -198,7 +198,7 @@ class AmyloidSimulation:
 
         rk4_c = self.c + self.dt * k3
 
-        k4 = compute_explicit_ftcs_step(
+        k4 = compute_explicit_ftcs_step_slope(
                     rk4_c, self.valid_mask, self.wm_mask, self.gm_mask,
                     self.wm_alpha, self.gm_alpha, self.diff_ppp, self.diff_mpp,
                     self.diff_pmp, self.diff_ppm, self.diff_mmp, self.diff_mpm,
