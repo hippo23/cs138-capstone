@@ -4,22 +4,45 @@ import nibabel as nib
 import tempfile
 import os
 import zipfile
-from compute_explicit_spread_step import compute_explicit_ftcs_step, compute_explicit_ftcs_step_slope
+from compute_explicit_spread_step import (
+    compute_explicit_ftcs_step,
+    compute_explicit_ftcs_step_slope,
+)
 from scipy.ndimage import gaussian_filter as np_gaussian_filter
 from amyloid_helpers import harmonic_mean_8_corners, get_array_module
 
 try:
     import cupy as _cp
     from cupyx.scipy.ndimage import gaussian_filter
+
     _cp.random.seed(24)
 except ImportError:
     _cp = np
 
 np.random.seed(24)
 
-class AmyloidSimulation:
-    def __init__(self, valid_mask, fiber, seed_mask, wm_mask, gm_mask, max_seed_value=0.05, min_seed_value=0.001, wm_ext = 1.5, wm_axn = 24.0, wm_alpha = 0.6, gm_ext = 1.5, gm_axn = 0.0, gm_alpha = 0.3, stability_factor=0.6, target_time=1.0, gpu=False, save_frames=[]):
 
+class AmyloidSimulation:
+    def __init__(
+        self,
+        valid_mask,
+        fiber,
+        seed_mask,
+        wm_mask,
+        gm_mask,
+        max_seed_value=0.05,
+        min_seed_value=0.001,
+        wm_ext=1.5,
+        wm_axn=24.0,
+        wm_alpha=0.6,
+        gm_ext=1.5,
+        gm_axn=0.0,
+        gm_alpha=0.3,
+        stability_factor=0.6,
+        target_time=1.0,
+        gpu=False,
+        save_frames=[],
+    ):
         """
         Parameters:
         -----------
@@ -52,7 +75,9 @@ class AmyloidSimulation:
         self.gm_mask = gm_mask
 
         self.c = self.xp.zeros(self.valid_mask.shape, dtype=self.xp.float32)
-        noise = self.xp.random.uniform(min_seed_value, max_seed_value, size=self.valid_mask.shape)
+        noise = self.xp.random.uniform(
+            min_seed_value, max_seed_value, size=self.valid_mask.shape
+        )
 
         if gpu:
             noise = gaussian_filter(noise, sigma=2.0)
@@ -61,22 +86,26 @@ class AmyloidSimulation:
 
         self.c[seed_mask] = noise[seed_mask]
 
-        self.wm_ext = float(wm_ext) # cm^2 / year
-        self.wm_axn = float(wm_axn) # cm^2 / year
-        self.wm_alpha = float(wm_alpha) # year^(-1)
-        self.gm_ext = float(gm_ext) # cm^2 / year
-        self.gm_axn = float(gm_axn) # cm^2 / year
-        self.gm_alpha = float(gm_alpha) # year^(-1)
+        self.wm_ext = float(wm_ext)  # cm^2 / year
+        self.wm_axn = float(wm_axn)  # cm^2 / year
+        self.wm_alpha = float(wm_alpha)  # year^(-1)
+        self.gm_ext = float(gm_ext)  # cm^2 / year
+        self.gm_axn = float(gm_axn)  # cm^2 / year
+        self.gm_alpha = float(gm_alpha)  # year^(-1)
 
-        print(f'WM: Extracellular Diffusion {self.wm_ext} cm^2 / year; Axonal Transport {self.wm_axn} cm^2 / year; Growth Rate: {self.wm_alpha} / year')
-        print(f'GM: Extracellular Diffusion {self.gm_ext} cm^2 / year; Axonal Transport {self.gm_axn} cm^2 / year; Growth Rate: {self.gm_alpha} / year')
+        print(
+            f"WM: Extracellular Diffusion {self.wm_ext} cm^2 / year; Axonal Transport {self.wm_axn} cm^2 / year; Growth Rate: {self.wm_alpha} / year"
+        )
+        print(
+            f"GM: Extracellular Diffusion {self.gm_ext} cm^2 / year; Axonal Transport {self.gm_axn} cm^2 / year; Growth Rate: {self.gm_alpha} / year"
+        )
 
         self.stability_factor = float(stability_factor)
         self.target_time = float(target_time)
 
-        self.dx = .1
-        self.dy = .1
-        self.dz = .1
+        self.dx = 0.1
+        self.dy = 0.1
+        self.dz = 0.1
 
         # we pre-compute the diffusion matrix used in calculation, as this is a heavy computation step.
         print("PRE-PROCESSING DIFFUSION MATRIX...")
@@ -93,70 +122,101 @@ class AmyloidSimulation:
         # NOTE: Just the axonal diffusion.
         axonal_diff[~self.valid_mask] = 0.0
         diffusion = ext_diff[..., None, None] * self.xp.eye(3) + axonal_diff
-        diffusion_pad = self.xp.pad(diffusion, pad_width=((1, 1), (1, 1), (1, 1), (0, 0), (0, 0)), mode="edge")
-
+        diffusion_pad = self.xp.pad(
+            diffusion, pad_width=((1, 1), (1, 1), (1, 1), (0, 0), (0, 0)), mode="edge"
+        )
 
         # NOTE: This is the calculation of the axonal diffusion matrix for the 8 quadrants (refer to eq. (6) and (8) in the documentation).
         self.diff_ppp = harmonic_mean_8_corners(
-            diffusion_pad[1:-1, 1:-1, 1:-1], diffusion_pad[1:-1, 1:-1, 2:],
-            diffusion_pad[1:-1, 2:, 1:-1], diffusion_pad[1:-1, 2:, 2:],
-            diffusion_pad[2:, 1:-1, 1:-1], diffusion_pad[2:, 1:-1, 2:],
-            diffusion_pad[2:, 2:, 1:-1], diffusion_pad[2:, 2:, 2:],
+            diffusion_pad[1:-1, 1:-1, 1:-1],
+            diffusion_pad[1:-1, 1:-1, 2:],
+            diffusion_pad[1:-1, 2:, 1:-1],
+            diffusion_pad[1:-1, 2:, 2:],
+            diffusion_pad[2:, 1:-1, 1:-1],
+            diffusion_pad[2:, 1:-1, 2:],
+            diffusion_pad[2:, 2:, 1:-1],
+            diffusion_pad[2:, 2:, 2:],
         )
         self.diff_mpp = harmonic_mean_8_corners(
-            diffusion_pad[:-2, 1:-1, 1:-1], diffusion_pad[:-2, 1:-1, 2:],
-            diffusion_pad[:-2, 2:, 1:-1], diffusion_pad[:-2, 2:, 2:],
-            diffusion_pad[1:-1, 1:-1, 1:-1], diffusion_pad[1:-1, 1:-1, 2:],
-            diffusion_pad[1:-1, 2:, 1:-1], diffusion_pad[1:-1, 2:, 2:],
+            diffusion_pad[:-2, 1:-1, 1:-1],
+            diffusion_pad[:-2, 1:-1, 2:],
+            diffusion_pad[:-2, 2:, 1:-1],
+            diffusion_pad[:-2, 2:, 2:],
+            diffusion_pad[1:-1, 1:-1, 1:-1],
+            diffusion_pad[1:-1, 1:-1, 2:],
+            diffusion_pad[1:-1, 2:, 1:-1],
+            diffusion_pad[1:-1, 2:, 2:],
         )
         self.diff_pmp = harmonic_mean_8_corners(
-            diffusion_pad[1:-1, :-2, 1:-1], diffusion_pad[1:-1, :-2, 2:],
-            diffusion_pad[1:-1, 1:-1, 1:-1], diffusion_pad[1:-1, 1:-1, 2:],
-            diffusion_pad[2:, :-2, 1:-1], diffusion_pad[2:, :-2, 2:],
-            diffusion_pad[2:, 1:-1, 1:-1], diffusion_pad[2:, 1:-1, 2:],
+            diffusion_pad[1:-1, :-2, 1:-1],
+            diffusion_pad[1:-1, :-2, 2:],
+            diffusion_pad[1:-1, 1:-1, 1:-1],
+            diffusion_pad[1:-1, 1:-1, 2:],
+            diffusion_pad[2:, :-2, 1:-1],
+            diffusion_pad[2:, :-2, 2:],
+            diffusion_pad[2:, 1:-1, 1:-1],
+            diffusion_pad[2:, 1:-1, 2:],
         )
         self.diff_ppm = harmonic_mean_8_corners(
-            diffusion_pad[1:-1, 1:-1, :-2], diffusion_pad[1:-1, 1:-1, 1:-1],
-            diffusion_pad[1:-1, 2:, :-2], diffusion_pad[1:-1, 2:, 1:-1],
-            diffusion_pad[2:, 1:-1, :-2], diffusion_pad[2:, 1:-1, 1:-1],
-            diffusion_pad[2:, 2:, :-2], diffusion_pad[2:, 2:, 1:-1],
+            diffusion_pad[1:-1, 1:-1, :-2],
+            diffusion_pad[1:-1, 1:-1, 1:-1],
+            diffusion_pad[1:-1, 2:, :-2],
+            diffusion_pad[1:-1, 2:, 1:-1],
+            diffusion_pad[2:, 1:-1, :-2],
+            diffusion_pad[2:, 1:-1, 1:-1],
+            diffusion_pad[2:, 2:, :-2],
+            diffusion_pad[2:, 2:, 1:-1],
         )
         self.diff_mmp = harmonic_mean_8_corners(
-            diffusion_pad[:-2, :-2, 1:-1], diffusion_pad[:-2, :-2, 2:],
-            diffusion_pad[:-2, 1:-1, 1:-1], diffusion_pad[:-2, 1:-1, 2:],
-            diffusion_pad[1:-1, :-2, 1:-1], diffusion_pad[1:-1, :-2, 2:],
-            diffusion_pad[1:-1, 1:-1, 1:-1], diffusion_pad[1:-1, 1:-1, 2:],
+            diffusion_pad[:-2, :-2, 1:-1],
+            diffusion_pad[:-2, :-2, 2:],
+            diffusion_pad[:-2, 1:-1, 1:-1],
+            diffusion_pad[:-2, 1:-1, 2:],
+            diffusion_pad[1:-1, :-2, 1:-1],
+            diffusion_pad[1:-1, :-2, 2:],
+            diffusion_pad[1:-1, 1:-1, 1:-1],
+            diffusion_pad[1:-1, 1:-1, 2:],
         )
         self.diff_mpm = harmonic_mean_8_corners(
-            diffusion_pad[:-2, 1:-1, :-2], diffusion_pad[:-2, 1:-1, 1:-1],
-            diffusion_pad[:-2, 2:, :-2], diffusion_pad[:-2, 2:, 1:-1],
-            diffusion_pad[1:-1, 1:-1, :-2], diffusion_pad[1:-1, 1:-1, 1:-1],
-            diffusion_pad[1:-1, 2:, :-2], diffusion_pad[1:-1, 2:, 1:-1],
+            diffusion_pad[:-2, 1:-1, :-2],
+            diffusion_pad[:-2, 1:-1, 1:-1],
+            diffusion_pad[:-2, 2:, :-2],
+            diffusion_pad[:-2, 2:, 1:-1],
+            diffusion_pad[1:-1, 1:-1, :-2],
+            diffusion_pad[1:-1, 1:-1, 1:-1],
+            diffusion_pad[1:-1, 2:, :-2],
+            diffusion_pad[1:-1, 2:, 1:-1],
         )
         self.diff_pmm = harmonic_mean_8_corners(
-            diffusion_pad[1:-1, :-2, :-2], diffusion_pad[1:-1, :-2, 1:-1],
-            diffusion_pad[1:-1, 1:-1, :-2], diffusion_pad[1:-1, 1:-1, 1:-1],
-            diffusion_pad[2:, :-2, :-2], diffusion_pad[2:, :-2, 1:-1],
-            diffusion_pad[2:, 1:-1, :-2], diffusion_pad[2:, 1:-1, 1:-1],
+            diffusion_pad[1:-1, :-2, :-2],
+            diffusion_pad[1:-1, :-2, 1:-1],
+            diffusion_pad[1:-1, 1:-1, :-2],
+            diffusion_pad[1:-1, 1:-1, 1:-1],
+            diffusion_pad[2:, :-2, :-2],
+            diffusion_pad[2:, :-2, 1:-1],
+            diffusion_pad[2:, 1:-1, :-2],
+            diffusion_pad[2:, 1:-1, 1:-1],
         )
         self.diff_mmm = harmonic_mean_8_corners(
-            diffusion_pad[:-2, :-2, :-2], diffusion_pad[:-2, :-2, 1:-1],
-            diffusion_pad[:-2, 1:-1, :-2], diffusion_pad[:-2, 1:-1, 1:-1],
-            diffusion_pad[1:-1, :-2, :-2], diffusion_pad[1:-1, :-2, 1:-1],
-            diffusion_pad[1:-1, 1:-1, :-2], diffusion_pad[1:-1, 1:-1, 1:-1],
+            diffusion_pad[:-2, :-2, :-2],
+            diffusion_pad[:-2, :-2, 1:-1],
+            diffusion_pad[:-2, 1:-1, :-2],
+            diffusion_pad[:-2, 1:-1, 1:-1],
+            diffusion_pad[1:-1, :-2, :-2],
+            diffusion_pad[1:-1, :-2, 1:-1],
+            diffusion_pad[1:-1, 1:-1, :-2],
+            diffusion_pad[1:-1, 1:-1, 1:-1],
         )
 
         print("DONE PRE-PROCESSING DIFFUSION MATRIX...")
 
         max_diff = max(self.wm_ext + self.wm_axn, self.gm_ext + self.gm_axn)
         self.dt = self.stability_factor / (
-            2.0
-            * max_diff
-            * (1.0 / self.dx**2 + 1.0 / self.dy**2 + 1.0 / self.dz**2)
+            2.0 * max_diff * (1.0 / self.dx**2 + 1.0 / self.dy**2 + 1.0 / self.dz**2)
             + max(self.wm_alpha, self.gm_alpha)
         )
 
-        print(f'\u0394t = {self.dt}')
+        print(f"\u0394t = {self.dt}")
         self.current_step = 0
 
         # extra stuff for saving results
@@ -164,58 +224,122 @@ class AmyloidSimulation:
 
     def explicit_ftcs(self):
         self.c = compute_explicit_ftcs_step(
-                    self.c, self.valid_mask, self.wm_mask, self.gm_mask,
-                    self.wm_alpha, self.gm_alpha, self.diff_ppp, self.diff_mpp,
-                    self.diff_pmp, self.diff_ppm, self.diff_mmp, self.diff_mpm,
-                    self.diff_pmm, self.diff_mmm, self.dx, self.dy,
-                    self.dz, self.dt
+            self.c,
+            self.valid_mask,
+            self.wm_mask,
+            self.gm_mask,
+            self.wm_alpha,
+            self.gm_alpha,
+            self.diff_ppp,
+            self.diff_mpp,
+            self.diff_pmp,
+            self.diff_ppm,
+            self.diff_mmp,
+            self.diff_mpm,
+            self.diff_pmm,
+            self.diff_mmm,
+            self.dx,
+            self.dy,
+            self.dz,
+            self.dt,
         )
 
     def runge_kutta(self):
         # NOTE: I'm not sure if this is the correct way, but I'm pretty sure Runge-Kutta is just the
         # same step but weighed four times with slightly different c.
         k1 = compute_explicit_ftcs_step_slope(
-                    self.c, self.valid_mask, self.wm_mask, self.gm_mask,
-                    self.wm_alpha, self.gm_alpha, self.diff_ppp, self.diff_mpp,
-                    self.diff_pmp, self.diff_ppm, self.diff_mmp, self.diff_mpm,
-                    self.diff_pmm, self.diff_mmm, self.dx, self.dy,
-                    self.dz, self.dt
+            self.c,
+            self.valid_mask,
+            self.wm_mask,
+            self.gm_mask,
+            self.wm_alpha,
+            self.gm_alpha,
+            self.diff_ppp,
+            self.diff_mpp,
+            self.diff_pmp,
+            self.diff_ppm,
+            self.diff_mmp,
+            self.diff_mpm,
+            self.diff_pmm,
+            self.diff_mmm,
+            self.dx,
+            self.dy,
+            self.dz,
+            self.dt,
         )
 
         rk2_c = self.c + 0.5 * self.dt * k1
 
         k2 = compute_explicit_ftcs_step_slope(
-                    rk2_c, self.valid_mask, self.wm_mask, self.gm_mask,
-                    self.wm_alpha, self.gm_alpha, self.diff_ppp, self.diff_mpp,
-                    self.diff_pmp, self.diff_ppm, self.diff_mmp, self.diff_mpm,
-                    self.diff_pmm, self.diff_mmm, self.dx, self.dy,
-                    self.dz, self.dt
+            rk2_c,
+            self.valid_mask,
+            self.wm_mask,
+            self.gm_mask,
+            self.wm_alpha,
+            self.gm_alpha,
+            self.diff_ppp,
+            self.diff_mpp,
+            self.diff_pmp,
+            self.diff_ppm,
+            self.diff_mmp,
+            self.diff_mpm,
+            self.diff_pmm,
+            self.diff_mmm,
+            self.dx,
+            self.dy,
+            self.dz,
+            self.dt,
         )
 
         rk3_c = self.c + 0.5 * self.dt * k2
 
         k3 = compute_explicit_ftcs_step_slope(
-                    rk3_c, self.valid_mask, self.wm_mask, self.gm_mask,
-                    self.wm_alpha, self.gm_alpha, self.diff_ppp, self.diff_mpp,
-                    self.diff_pmp, self.diff_ppm, self.diff_mmp, self.diff_mpm,
-                    self.diff_pmm, self.diff_mmm, self.dx, self.dy,
-                    self.dz, self.dt
+            rk3_c,
+            self.valid_mask,
+            self.wm_mask,
+            self.gm_mask,
+            self.wm_alpha,
+            self.gm_alpha,
+            self.diff_ppp,
+            self.diff_mpp,
+            self.diff_pmp,
+            self.diff_ppm,
+            self.diff_mmp,
+            self.diff_mpm,
+            self.diff_pmm,
+            self.diff_mmm,
+            self.dx,
+            self.dy,
+            self.dz,
+            self.dt,
         )
 
         rk4_c = self.c + self.dt * k3
 
         k4 = compute_explicit_ftcs_step_slope(
-                    rk4_c, self.valid_mask, self.wm_mask, self.gm_mask,
-                    self.wm_alpha, self.gm_alpha, self.diff_ppp, self.diff_mpp,
-                    self.diff_pmp, self.diff_ppm, self.diff_mmp, self.diff_mpm,
-                    self.diff_pmm, self.diff_mmm, self.dx, self.dy,
-                    self.dz, self.dt
+            rk4_c,
+            self.valid_mask,
+            self.wm_mask,
+            self.gm_mask,
+            self.wm_alpha,
+            self.gm_alpha,
+            self.diff_ppp,
+            self.diff_mpp,
+            self.diff_pmp,
+            self.diff_ppm,
+            self.diff_mmp,
+            self.diff_mpm,
+            self.diff_pmm,
+            self.diff_mmm,
+            self.dx,
+            self.dy,
+            self.dz,
+            self.dt,
         )
 
-        self.c = self.c + (self.dt/6) * (k1 + 2 * k2 + 2 * k3 + k4)
+        self.c = self.c + (self.dt / 6) * (k1 + 2 * k2 + 2 * k3 + k4)
 
-    def implicit_euler():
-        ...
+    def implicit_euler(): ...
 
     # TODO
     def run_simulation(self, output_freq=100, method=0):
@@ -247,15 +371,17 @@ class AmyloidSimulation:
                 print(
                     f"Step {step} ",
                     f"Sim Time: {total_time + initial_sim_time_offset:.7f} years / {self.target_time} years (+{current_dt:.7e} years), "
-                    f"Max Concentration: {max_c:.10f}"
+                    f"Max Concentration: {max_c:.10f}",
                 )
 
             if len(self.save_frames) > 0 and total_time >= self.save_frames[0]:
-                self.save_frames.pop(0) 
+                self.save_frames.pop(0)
                 results.append(self.c.copy())
 
             if total_time >= self.target_time:
-                print(f" Simulation time reached target time {self.target_time} years. Stopping.")
+                print(
+                    f" Simulation time reached target time {self.target_time} years. Stopping."
+                )
                 # Ensure the very last state is saved if stopping due to time
                 results.append(self.c.copy())
                 time_steps_list.append(total_time + initial_sim_time_offset)
@@ -264,10 +390,11 @@ class AmyloidSimulation:
             step += 1
 
         end_run_time = time.time()
-        print(f"\nSimulation finished in {end_run_time - start_run_time:.2f} seconds (wall clock).")
+        print(
+            f"\nSimulation finished in {end_run_time - start_run_time:.2f} seconds (wall clock)."
+        )
 
         return results, time_steps_list
-
 
     def visualize_results(self, results, affine, output_path=None):
         if not output_path:

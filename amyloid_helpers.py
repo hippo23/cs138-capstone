@@ -4,11 +4,13 @@ import time
 xp = np
 try:
     import cupy as _cp
+
     _cp.random.seed(24)
     xp = _cp
 except ImportError:
     _cp = None
     xp = np
+
 
 def harmonic_mean_8_corners(c000, c001, c010, c011, c100, c101, c110, c111):
     corners = (c000, c001, c010, c011, c100, c101, c110, c111)
