@@ -363,7 +363,7 @@ class AmyloidSimulation:
                 self.dx,
                 self.dy,
                 self.dz,
-                dt=0.01,
+                self.dt
             )
         else:
             self.c = compute_implicit_conjugate_gradient(
@@ -384,7 +384,7 @@ class AmyloidSimulation:
                 self.dx,
                 self.dy,
                 self.dz,
-                dt=0.01,
+                self.dt
             )
 
     def run_simulation(self, output_freq=100, method=0, implicit_method=0):
@@ -404,7 +404,7 @@ class AmyloidSimulation:
             elif method == 1:
                 self.runge_kutta()
             elif method == 2:
-                self.dt = 0.1 / max(self.wm_alpha, self.gm_alpha)
+                self.dt = 0.05 / max(self.wm_alpha, self.gm_alpha)
                 self.implicit_euler(implicit_method)
 
             current_dt = self.dt

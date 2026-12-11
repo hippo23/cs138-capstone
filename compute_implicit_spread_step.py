@@ -588,8 +588,8 @@ def compute_implicit_conjugate_gradient(
     dy,
     dz,
     dt,
-    verbose_midstep=True,
-    tol=10e-9,
+    verbose_midstep=False,
+    tol=10e-10,
     step_idx=None,
     max_iter=1000,
 ):

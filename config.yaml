@@ -5,20 +5,20 @@ io:
   mask_path: ./anatomy.nii
   fiber_path: ./fiber.nii
   seed_path: ./neocortex.nii
-  output_path: ./implicit_jacobian
+  output_path: ./explicit_ftcs
 
 sim_run:
   output_freq: 1
-  target_time: 5
-  min_seed_value: 0.05
-  max_seed_value: 0.001
-  save_frames: []
+  target_time: 40
+  min_seed_value: 0.001
+  max_seed_value: 0.05
+  save_frames: [5, 10, 20]
 
 sim_core:
-  wm_axn_diff: 6.0
+  wm_axn_diff: 3.0
   wm_ext_diff: 1.5
   gm_axn_diff: 0.0
   gm_ext_diff: 1.5
 
 dependencies:
-  use_gpu: false
+  use_gpu: true
