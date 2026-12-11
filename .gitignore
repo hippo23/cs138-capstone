@@ -6,3 +6,6 @@ __pycache__
 __pycache__/
 *.py[cod]
 .venv/
+*.png
+valid_fibers.nii
+40.nii

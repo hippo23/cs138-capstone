@@ -1,0 +1,24 @@
+io:
+  wm_path: ./wm.nii
+  gm_path: ./gm.nii
+  csf_path: ./csf.nii
+  mask_path: ./anatomy.nii
+  fiber_path: ./fiber.nii
+  seed_path: ./neocortex.nii
+  output_path: ./implicit_jacobian
+
+sim_run:
+  output_freq: 1
+  target_time: 5
+  min_seed_value: 0.05
+  max_seed_value: 0.001
+  save_frames: []
+
+sim_core:
+  wm_axn_diff: 6.0
+  wm_ext_diff: 1.5
+  gm_axn_diff: 0.0
+  gm_ext_diff: 1.5
+
+dependencies:
+  use_gpu: false

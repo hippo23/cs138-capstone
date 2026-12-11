@@ -4,6 +4,10 @@ import sys
 import time
 import nibabel as nib
 import numpy as np
+import yaml
+import sys
+from pathlib import Path
+from types import SimpleNamespace
 from typing import cast
 from amyloid_sim_class import AmyloidSimulation
 
@@ -136,7 +140,9 @@ def amyloid_simulation_driver(args):
     print(f"\n--- Running Simulation for {args.target_time} years ---")
     start_time = time.time()
     try:
-        results, time_steps = sim.run_simulation(output_freq=args.output_freq)
+        results, time_steps = sim.run_simulation(
+            output_freq=args.output_freq, method=2, implicit_method=1
+        )
     except Exception as e:
         print(f"\n--- ERROR occurred during simulation run ---")
         print(e)
@@ -172,132 +178,42 @@ def amyloid_simulation_driver(args):
     print("\n--- Amyloid Simulation Driver Finished ---")
 
 
-# Main function to run the simulation from command line
+def load_config(yaml_path: str | Path) -> SimpleNamespace:
+    with open(yaml_path, "r", encoding="utf-8") as f:
+        raw = yaml.safe_load(f) or {}
+
+    io_cfg = raw.get("io") or {}
+    run_cfg = raw.get("sim_run") or {}
+    core_cfg = raw.get("sim_core") or {}
+    dep_cfg = raw.get("dependencies") or {}
+
+    flat = {
+        # Input/Output
+        "wm_path": io_cfg.get("wm_path", None),
+        "gm_path": io_cfg.get("gm_path", None),
+        "csf_path": io_cfg.get("csf_path", None),
+        "mask_path": io_cfg.get("mask_path", None),
+        "fiber_path": io_cfg.get("fiber_path", None),
+        "seed_path": io_cfg.get("seed_path", None),
+        "output_path": io_cfg.get("output_path", None),
+        # Simulation Run Control
+        "output_freq": run_cfg.get("output_freq", 100),
+        "target_time": run_cfg.get("target_time", 1),
+        "min_seed_value": run_cfg.get("min_seed_value", 0.05),
+        "max_seed_value": run_cfg.get("max_seed_value", 0.001),
+        "save_frames": run_cfg.get("save_frames", None),
+        # Simulation Core Arguments
+        "wm_axn_diff": core_cfg.get("wm_axn_diff", 3.0),
+        "wm_ext_diff": core_cfg.get("wm_ext_diff", 1.5),
+        "gm_axn_diff": core_cfg.get("gm_axn_diff", 0.0),
+        "gm_ext_diff": core_cfg.get("gm_ext_diff", 1.5),
+        # Simulation Dependencies
+        "use_gpu": bool(dep_cfg.get("use_gpu", False)),
+    }
+    return SimpleNamespace(**flat)
+
+
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(
-        description="Run Amyloid Simulation.",
-        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
-    )
-
-    # Input/Output Arguments
-    io_group = parser.add_argument_group("Input/Output")
-    io_group.add_argument(
-        "--wm_path",
-        "--wm-path",
-        dest="wm_path",
-        type=str,
-        default=None,
-        help="Path to file determining white matter probability.",
-    )
-    io_group.add_argument(
-        "--gm_path",
-        "--gm-path",
-        dest="gm_path",
-        type=str,
-        default=None,
-        help="Path to file determining gray matter probability.",
-    )
-    io_group.add_argument(
-        "--csf_path",
-        "--csf-path",
-        dest="csf_path",
-        type=str,
-        default=None,
-        help="Path to file determining cerebrospinal fluid probability.",
-    )
-    io_group.add_argument(
-        "--mask_path",
-        "--mask-path",
-        dest="mask_path",
-        type=str,
-        default=None,
-        help="Path to file for the anatomy of the brain (all cells inside this mask are considered a valid simulation cell).",
-    )
-    io_group.add_argument(
-        "--fiber_path", "--fiber-path", dest="fiber_path", type=str, default=None
-    )
-    io_group.add_argument(
-        "--seed_path",
-        "--seed-path",
-        dest="seed_path",
-        type=str,
-        default=None,
-        help="Initial seeding region for misfolded protein.",
-    )
-    io_group.add_argument(
-        "-o",
-        "--output-path",
-        type=str,
-        default=None,  # Default None -> don't save animation
-        help="Where to save the final model (mask with amyloid concentration).",
-    )
-
-    # Simulation Run Arguments
-    sim_run_group = parser.add_argument_group("Simulation Run Control")
-    sim_run_group.add_argument(
-        "--output-freq",
-        type=int,
-        default=100,
-        help="Frequency (steps) for saving results for animation.",
-    )
-    sim_run_group.add_argument(
-        "--target-time",
-        type=float,
-        default=1,
-        help="Target simulation time (years) for adaptive timestep stop.",
-    )
-    sim_run_group.add_argument(
-        "--min-seed-value",
-        type=float,
-        default=0.05,
-        help="Maximum possible initial concentration of amyloid inside the seeding region.",
-    )
-    sim_run_group.add_argument(
-        "--max-seed-value",
-        type=float,
-        default=0.001,
-        help="Minimum possible initial concentration of amyloid inside seeding region.",
-    )
-    sim_run_group.add_argument(
-        "--save-frames",
-        nargs="+",
-        type=int,
-        help="What frames to save before final one.",
-    )
-
-    sim_core_group = parser.add_argument_group("Simulation Core Arguments")
-    sim_core_group.add_argument(
-        "--wm-axn-diff",
-        type=float,
-        default=3.0,
-        help="Axonal diffusion for white matter in cm^2/year.",
-    )
-    sim_core_group.add_argument(
-        "--wm-ext-diff",
-        type=float,
-        default=1.5,
-        help="Extracellular diffusion for white matter in cm^2/year.",
-    )
-    sim_core_group.add_argument(
-        "--gm-axn-diff",
-        type=float,
-        default=0.0,
-        help="Axonal diffusion for gray matter in cm^2/year.",
-    )
-    sim_core_group.add_argument(
-        "--gm-ext-diff",
-        type=float,
-        default=1.5,
-        help="Extracellular diffusion for gray matter in cm^2/year.",
-    )
-
-    # Simulation Dependency arguments
-    sim_dep_group = parser.add_argument_group("Simulation Dependencies")
-    sim_dep_group.add_argument(
-        "--use-gpu", action="store_true", help="Run simulation on either NumPy or CuPy."
-    )
-
-    # Parse Arguments
-    args = parser.parse_args()
-
-    amyloid_simulation_driver(args)
+    config_file = sys.argv[1] if len(sys.argv) > 1 else "config.yaml"
+    cfg = load_config(config_file)
+    amyloid_simulation_driver(cfg)

@@ -8,6 +8,10 @@ from compute_explicit_spread_step import (
     compute_explicit_ftcs_step,
     compute_explicit_ftcs_step_slope,
 )
+from compute_implicit_spread_step import (
+    compute_implicit_conjugate_gradient,
+    compute_implicit_jacobian,
+)
 from scipy.ndimage import gaussian_filter as np_gaussian_filter
 from amyloid_helpers import harmonic_mean_8_corners, get_array_module
 
@@ -33,7 +37,7 @@ class AmyloidSimulation:
         max_seed_value=0.05,
         min_seed_value=0.001,
         wm_ext=1.5,
-        wm_axn=24.0,
+        wm_axn=3.0,
         wm_alpha=0.6,
         gm_ext=1.5,
         gm_axn=0.0,
@@ -339,10 +343,51 @@ class AmyloidSimulation:
 
         self.c = self.c + (self.dt / 6) * (k1 + 2 * k2 + 2 * k3 + k4)
 
-    def implicit_euler(): ...
+    def implicit_euler(self, method=0):
+        if method == 0:
+            self.c = compute_implicit_jacobian(
+                self.c,
+                self.valid_mask,
+                self.wm_mask,
+                self.gm_mask,
+                self.wm_alpha,
+                self.gm_alpha,
+                self.diff_ppp,
+                self.diff_mpp,
+                self.diff_pmp,
+                self.diff_ppm,
+                self.diff_mmp,
+                self.diff_mpm,
+                self.diff_pmm,
+                self.diff_mmm,
+                self.dx,
+                self.dy,
+                self.dz,
+                dt=0.01,
+            )
+        else:
+            self.c = compute_implicit_conjugate_gradient(
+                self.c,
+                self.valid_mask,
+                self.wm_mask,
+                self.gm_mask,
+                self.wm_alpha,
+                self.gm_alpha,
+                self.diff_ppp,
+                self.diff_mpp,
+                self.diff_pmp,
+                self.diff_ppm,
+                self.diff_mmp,
+                self.diff_mpm,
+                self.diff_pmm,
+                self.diff_mmm,
+                self.dx,
+                self.dy,
+                self.dz,
+                dt=0.01,
+            )
 
-    # TODO
-    def run_simulation(self, output_freq=100, method=0):
+    def run_simulation(self, output_freq=100, method=0, implicit_method=0):
         results = []
         time_steps_list = []
         total_time = 0.0
@@ -358,8 +403,9 @@ class AmyloidSimulation:
                 self.explicit_ftcs()
             elif method == 1:
                 self.runge_kutta()
-            else:
-                self.implicit_euler()
+            elif method == 2:
+                self.dt = 0.05
+                self.implicit_euler(implicit_method)
 
             current_dt = self.dt
             total_time += current_dt
