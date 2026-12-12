@@ -13,7 +13,7 @@ sim_run:
   min_seed_value: 0.001
   max_seed_value: 0.05
   save_frames: [5, 10, 20]
-  method: "implicit"
+  method: "ftcs"
   implicit_method: "cg"
   biomarker_frequency: 0.5
 
