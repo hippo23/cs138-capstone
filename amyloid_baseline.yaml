@@ -5,16 +5,16 @@ io:
   mask_path: ./anatomy.nii
   fiber_path: ./fiber.nii
   seed_path: ./neocortex.nii
-  output_path: ./amyloid_baseline
+  output_path: ./15yrs_amyloid_baseline_gs
 
 sim_run:
-  output_freq: 100
-  target_time: 30
+  output_freq: 1
+  target_time: 15
   min_seed_value: 0.001
   max_seed_value: 0.05
-  save_frames: [1, 5, 10, 20]
-  method: "ftcs"
-  implicit_method: "cg"
+  save_frames: [1, 5, 10]
+  method: "implicit"
+  implicit_method: "gauss-seidel"
   biomarker_frequency: 0.5
 
 sim_core:

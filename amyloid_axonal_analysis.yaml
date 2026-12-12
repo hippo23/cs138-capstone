@@ -9,10 +9,10 @@ io:
 
 sim_run:
   output_freq: 500
-  target_time: 30
+  target_time: 20
   min_seed_value: 0.001
   max_seed_value: 0.05
-  save_frames: [1, 5, 10, 20]
+  save_frames: [1, 5, 10]
   method: "ftcs"
   implicit_method: "cg"
   biomarker_frequency: 0.5

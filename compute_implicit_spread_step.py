@@ -567,7 +567,6 @@ def compute_implicit_jacobian(
 
     return x
 
-
 def compute_implicit_gauss_seidel(
     c,
     valid_mask,
@@ -588,7 +587,7 @@ def compute_implicit_gauss_seidel(
     dz,
     dt,
     verbose_midstep=True,
-    tol=10e-10,
+    tol=1e-4,
     step_idx=None,
     max_iter=1000,
 ):
@@ -596,136 +595,142 @@ def compute_implicit_gauss_seidel(
     step_tag = f"step {step_idx}" if step_idx is not None else "step"
     if verbose_midstep:
         print(
-            f"--- {step_tag} started (shape={c.shape}, dtype={c.dtype}, backend={xp.__name__}) ---",
+            f"--- {step_tag} started (shape={c.shape}, dtype=float64, backend={xp.__name__}) ---",
             flush=True,
         )
 
-    c_g = xp.asarray(c)
+    c_g = xp.asarray(c, dtype=xp.float64)
     valid_g = xp.asarray(valid_mask, dtype=bool)
     wm_g = xp.asarray(wm_mask, dtype=bool)
     gm_g = xp.asarray(gm_mask, dtype=bool)
 
-    diff_ppp_g = xp.asarray(diff_ppp)
-    diff_mpp_g = xp.asarray(diff_mpp)
-    diff_pmp_g = xp.asarray(diff_pmp)
-    diff_ppm_g = xp.asarray(diff_ppm)
-    diff_mmp_g = xp.asarray(diff_mmp)
-    diff_mpm_g = xp.asarray(diff_mpm)
-    diff_pmm_g = xp.asarray(diff_pmm)
-    diff_mmm_g = xp.asarray(diff_mmm)
+    diff_ppp_g = xp.asarray(diff_ppp, dtype=xp.float64)
+    diff_mpp_g = xp.asarray(diff_mpp, dtype=xp.float64)
+    diff_pmp_g = xp.asarray(diff_pmp, dtype=xp.float64)
+    diff_ppm_g = xp.asarray(diff_ppm, dtype=xp.float64)
+    diff_mmp_g = xp.asarray(diff_mmp, dtype=xp.float64)
+    diff_mpm_g = xp.asarray(diff_mpm, dtype=xp.float64)
+    diff_pmm_g = xp.asarray(diff_pmm, dtype=xp.float64)
+    diff_mmm_g = xp.asarray(diff_mmm, dtype=xp.float64)
 
-    alpha = xp.zeros(c_g.shape, dtype=xp.float32)
-    alpha[wm_g] = wm_alpha
-    alpha[gm_g] = gm_alpha
+    dx = float(dx)
+    dy = float(dy)
+    dz = float(dz)
+    dt = float(dt)
+
+    alpha = xp.zeros(c_g.shape, dtype=xp.float64)
+    alpha[wm_g] = float(wm_alpha)
+    alpha[gm_g] = float(gm_alpha)
 
     inv_4dx = 0.25 / dx
     inv_4dy = 0.25 / dy
     inv_4dz = 0.25 / dz
 
+    # Exact partial derivative of div_flux wrt c_000 (diagonal + corrected cross-terms)
     x_cf = (
         (
-            -(diff_ppp[..., 0, 0] + diff_mpp[..., 0, 0])
-            - (diff_pmp[..., 0, 0] + diff_mmp[..., 0, 0])
-            - (diff_ppm[..., 0, 0] + diff_mpm[..., 0, 0])
-            - (diff_pmm[..., 0, 0] + diff_mmm[..., 0, 0])
+            -(diff_ppp_g[..., 0, 0] + diff_mpp_g[..., 0, 0])
+            - (diff_pmp_g[..., 0, 0] + diff_mmp_g[..., 0, 0])
+            - (diff_ppm_g[..., 0, 0] + diff_mpm_g[..., 0, 0])
+            - (diff_pmm_g[..., 0, 0] + diff_mmm_g[..., 0, 0])
         )
         * inv_4dx
         + (
-            -(diff_ppp[..., 0, 1] - diff_mpp[..., 0, 1])
-            + (diff_pmp[..., 0, 1] - diff_mmp[..., 0, 1])
-            - (diff_ppm[..., 0, 1] - diff_mpm[..., 0, 1])
-            + (diff_pmm[..., 0, 1] - diff_mmm[..., 0, 1])
+            -(diff_ppp_g[..., 0, 1] + diff_mpp_g[..., 0, 1])
+            + (diff_pmp_g[..., 0, 1] - diff_mmp_g[..., 0, 1])
+            - (diff_ppm_g[..., 0, 1] + diff_mpm_g[..., 0, 1])
+            + (diff_pmm_g[..., 0, 1] - diff_mmm_g[..., 0, 1])
         )
         * inv_4dy
         + (
-            -(diff_ppp[..., 0, 2] - diff_mpp[..., 0, 2])
-            - (diff_pmp[..., 0, 2] - diff_mmp[..., 0, 2])
-            + (diff_ppm[..., 0, 2] - diff_mpm[..., 0, 2])
-            + (diff_pmm[..., 0, 2] - diff_mmm[..., 0, 2])
+            -(diff_ppp_g[..., 0, 2] + diff_mpp_g[..., 0, 2])
+            - (diff_pmp_g[..., 0, 2] - diff_mmp_g[..., 0, 2])
+            + (diff_ppm_g[..., 0, 2] - diff_mpm_g[..., 0, 2])
+            + (diff_pmm_g[..., 0, 2] - diff_mmm_g[..., 0, 2])
         )
         * inv_4dz
     ) * inv_4dx
 
     y_cf = (
         (
-            -(diff_ppp[..., 1, 0] - diff_pmp[..., 1, 0])
-            + (diff_mpp[..., 1, 0] - diff_mmp[..., 1, 0])
-            - (diff_ppm[..., 1, 0] - diff_pmm[..., 1, 0])
-            + (diff_mpm[..., 1, 0] - diff_mmm[..., 1, 0])
+            -(diff_ppp_g[..., 1, 0] + diff_pmp_g[..., 1, 0])
+            + (diff_mpp_g[..., 1, 0] - diff_mmp_g[..., 1, 0])
+            - (diff_ppm_g[..., 1, 0] + diff_mpm_g[..., 1, 0])
+            + (diff_pmm_g[..., 1, 0] - diff_mmm_g[..., 1, 0])
         )
         * inv_4dx
         + (
-            -(diff_ppp[..., 1, 1] + diff_pmp[..., 1, 1])
-            - (diff_mpp[..., 1, 1] + diff_mmp[..., 1, 1])
-            - (diff_ppm[..., 1, 1] + diff_pmm[..., 1, 1])
-            - (diff_mpm[..., 1, 1] + diff_mmm[..., 1, 1])
+            -(diff_ppp_g[..., 1, 1] + diff_pmp_g[..., 1, 1])
+            - (diff_mpp_g[..., 1, 1] + diff_mmp_g[..., 1, 1])
+            - (diff_ppm_g[..., 1, 1] + diff_pmm_g[..., 1, 1])
+            - (diff_mpm_g[..., 1, 1] + diff_mmm_g[..., 1, 1])
         )
         * inv_4dy
         + (
-            -(diff_ppp[..., 1, 2] - diff_pmp[..., 1, 2])
-            - (diff_mpp[..., 1, 2] - diff_mmp[..., 1, 2])
-            + (diff_ppm[..., 1, 2] - diff_pmm[..., 1, 2])
-            + (diff_mpm[..., 1, 2] - diff_mmm[..., 1, 2])
+            -(diff_ppp_g[..., 1, 2] + diff_pmp_g[..., 1, 2])
+            - (diff_mpp_g[..., 1, 2] - diff_mmp_g[..., 1, 2])
+            + (diff_ppm_g[..., 1, 2] - diff_mpm_g[..., 1, 2])
+            + (diff_pmm_g[..., 1, 2] - diff_mmm_g[..., 1, 2])
         )
         * inv_4dz
     ) * inv_4dy
 
     z_cf = (
         (
-            -(diff_ppp[..., 2, 0] - diff_ppm[..., 2, 0])
-            + (diff_mpp[..., 2, 0] - diff_mpm[..., 2, 0])
-            - (diff_pmp[..., 2, 0] - diff_pmm[..., 2, 0])
-            + (diff_mmp[..., 2, 0] - diff_mmm[..., 2, 0])
+            -(diff_ppp_g[..., 2, 0] + diff_ppm_g[..., 2, 0])
+            + (diff_mpp_g[..., 2, 0] - diff_mpm_g[..., 2, 0])
+            - (diff_pmp_g[..., 2, 0] + diff_mmp_g[..., 2, 0])
+            + (diff_pmm_g[..., 2, 0] - diff_mmm_g[..., 2, 0])
         )
         * inv_4dx
         + (
-            -(diff_ppp[..., 2, 1] - diff_ppm[..., 2, 1])
-            - (diff_mpp[..., 2, 1] - diff_mpm[..., 2, 1])
-            + (diff_pmp[..., 2, 1] - diff_pmm[..., 2, 1])
-            + (diff_mmp[..., 2, 1] - diff_mmm[..., 2, 1])
+            -(diff_ppp_g[..., 2, 1] + diff_ppm_g[..., 2, 1])
+            - (diff_mpp_g[..., 2, 1] - diff_mpm_g[..., 2, 1])
+            + (diff_pmp_g[..., 2, 1] - diff_mmp_g[..., 2, 1])
+            + (diff_pmm_g[..., 2, 1] - diff_mmm_g[..., 2, 1])
         )
         * inv_4dy
         + (
-            -(diff_ppp[..., 2, 2] + diff_ppm[..., 2, 2])
-            - (diff_mpp[..., 2, 2] + diff_mpm[..., 2, 2])
-            - (diff_pmp[..., 2, 2] + diff_pmm[..., 2, 2])
-            - (diff_mmp[..., 2, 2] + diff_mmm[..., 2, 2])
+            -(diff_ppp_g[..., 2, 2] + diff_ppm_g[..., 2, 2])
+            - (diff_mpp_g[..., 2, 2] + diff_mpm_g[..., 2, 2])
+            - (diff_pmp_g[..., 2, 2] + diff_pmm_g[..., 2, 2])
+            - (diff_mmp_g[..., 2, 2] + diff_mmm_g[..., 2, 2])
         )
         * inv_4dz
     ) * inv_4dz
 
     c000_cf = x_cf + y_cf + z_cf
-    denom = 1 - dt * c000_cf
+    denom = 1.0 - dt * c000_cf
 
-    b = dt * alpha * c_g * (1 - c_g) + c_g
-    b[~valid_g] = 0
+    b = dt * alpha * c_g * (1.0 - c_g) + c_g
+    b[~valid_g] = 0.0
 
     x = c_g.copy()
-    x[~valid_g] = 0
+    x[~valid_g] = 0.0
     x_pad = xp.pad(x, pad_width=1, mode="edge")
 
     ax = _A(
         x,
-        valid_mask,
-        wm_mask,
-        gm_mask,
-        wm_alpha,
-        gm_alpha,
-        diff_ppp,
-        diff_mpp,
-        diff_pmp,
-        diff_ppm,
-        diff_mmp,
-        diff_mpm,
-        diff_pmm,
-        diff_mmm,
+        valid_g,
+        wm_g,
+        gm_g,
+        float(wm_alpha),
+        float(gm_alpha),
+        diff_ppp_g,
+        diff_mpp_g,
+        diff_pmp_g,
+        diff_ppm_g,
+        diff_mmp_g,
+        diff_mpm_g,
+        diff_pmm_g,
+        diff_mmm_g,
         dx,
         dy,
         dz,
         dt,
     )
     r = b - ax
-    r[~valid_g] = 0
+    r[~valid_g] = 0.0
 
     # 8 parity phases in 3D: (pi, pj, pk) in {0, 1}^3
     phases = [(pi, pj, pk) for pi in (0, 1) for pj in (0, 1) for pk in (0, 1)]
@@ -896,37 +901,42 @@ def compute_implicit_gauss_seidel(
             x_cand = num / denom
 
             sl = (slice(pi, None, 2), slice(pj, None, 2), slice(pk, None, 2))
-            x_sub = x[sl]
-            valid_sub = valid_g[sl]
-            x_sub = xp.where(valid_sub, x_cand[sl], 0.0)
+            x_sub = xp.where(valid_g[sl], x_cand[sl], 0.0)
             x[sl] = x_sub
             x_pad[(pi + 1) : -1 : 2, (pj + 1) : -1 : 2, (pk + 1) : -1 : 2] = x_sub
 
+            # Keep outer ghost ring consistent with updated boundary voxels
+            x_pad[0, 1:-1, 1:-1] = x[0, :, :]
+            x_pad[-1, 1:-1, 1:-1] = x[-1, :, :]
+            x_pad[1:-1, 0, 1:-1] = x[:, 0, :]
+            x_pad[1:-1, -1, 1:-1] = x[:, -1, :]
+            x_pad[1:-1, 1:-1, 0] = x[:, :, 0]
+            x_pad[1:-1, 1:-1, -1] = x[:, :, -1]
+
         ax = _A(
             x,
-            valid_mask,
-            wm_mask,
-            gm_mask,
-            wm_alpha,
-            gm_alpha,
-            diff_ppp,
-            diff_mpp,
-            diff_pmp,
-            diff_ppm,
-            diff_mmp,
-            diff_mpm,
-            diff_pmm,
-            diff_mmm,
+            valid_g,
+            wm_g,
+            gm_g,
+            float(wm_alpha),
+            float(gm_alpha),
+            diff_ppp_g,
+            diff_mpp_g,
+            diff_pmp_g,
+            diff_ppm_g,
+            diff_mmp_g,
+            diff_mpm_g,
+            diff_pmm_g,
+            diff_mmm_g,
             dx,
             dy,
             dz,
             dt,
         )
         r = b - ax
-        r[~valid_g] = 0
+        r[~valid_g] = 0.0
 
-    return x
-
+    return x.astype(c.dtype, copy=False)
 
 def compute_implicit_conjugate_gradient(
     c,
