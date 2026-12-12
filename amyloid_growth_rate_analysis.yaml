@@ -8,12 +8,12 @@ io:
   output_path: ./amyloid_growth_rate_analysis
 
 sim_run:
-  output_freq: 1
-  target_time: 40
+  output_freq: 500
+  target_time: 30
   min_seed_value: 0.001
   max_seed_value: 0.05
-  save_frames: [5, 10, 20]
-  method: "implicit"
+  save_frames: [1, 5, 10, 20]
+  method: "ftcs"
   implicit_method: "cg"
   biomarker_frequency: 0.5
 

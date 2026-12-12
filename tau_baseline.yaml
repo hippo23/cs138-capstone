@@ -5,14 +5,14 @@ io:
   mask_path: ./anatomy.nii
   fiber_path: ./fiber.nii
   seed_path: ./locus_coeruleus.nii
-  output_path: ./tau_axonal_analysis
+  output_path: ./tau_baseline
 
 sim_run:
-  output_freq: 1
+  output_freq: 100
   target_time: 40
   min_seed_value: 0.001
   max_seed_value: 0.05
-  save_frames: [5, 10, 20]
+  save_frames: [5, 10, 20, 30]
   method: "ftcs"
   implicit_method: "cg"
   biomarker_frequency: 0.5

@@ -77,7 +77,7 @@ class AmyloidSimulation:
             self.xp = np
 
         self.valid_mask = valid_mask.astype(bool)
-        self.biomarker_maximum = np.sum(valid_mask)
+        self.biomarker_maximum = self.xp.sum(valid_mask)
         self.fiber = fiber
         self.wm_mask = wm_mask
         self.gm_mask = gm_mask
@@ -434,7 +434,6 @@ class AmyloidSimulation:
             self.current_step = step
 
             if method == 0:
-                print("")
                 self.explicit_ftcs()
             elif method == 1:
                 self.runge_kutta()
@@ -465,19 +464,19 @@ class AmyloidSimulation:
 
             if len(self.save_frames) > 0 and total_time >= self.save_frames[0]:
                 self.save_frames.pop(0)
-                results.append(np.clip(self.c, 0.0, 1.0))
+                results.append(self.xp.clip(self.c, 0.0, 1.0))
 
             if total_time >= biomarker_frequency * len(biomarker_results):
                 masked_vals = self.c[self.valid_mask]
-                masked_sum = float(np.sum(masked_vals))
+                masked_sum = float(self.xp.sum(masked_vals))
                 biomarker_saturation = masked_sum / self.biomarker_maximum
 
-                c_min = float(np.min(masked_vals)) if masked_vals.size > 0 else np.nan
-                c_max = float(np.max(masked_vals)) if masked_vals.size > 0 else np.nan
-                has_nonfinite = bool(not np.all(np.isfinite(masked_vals)))
+                c_min = float(self.xp.min(masked_vals)) if masked_vals.size > 0 else self.xp.nan
+                c_max = float(self.xp.max(masked_vals)) if masked_vals.size > 0 else self.xp.nan
+                has_nonfinite = bool(not self.xp.all(self.xp.isfinite(masked_vals)))
                 prev_sat = biomarker_results[-1] if biomarker_results else None
                 delta_sat = (
-                    biomarker_saturation - prev_sat if prev_sat is not None else np.nan
+                    biomarker_saturation - prev_sat if prev_sat is not None else self.xp.nan
                 )
 
                 print(
@@ -515,6 +514,15 @@ class AmyloidSimulation:
             total_run_time,
         )
 
+    @staticmethod
+    def _to_numpy(arr):
+        if isinstance(arr, (list, tuple)):
+            converted = [AmyloidSimulation._to_numpy(item) for item in arr]
+            return np.asarray(converted)
+        if isinstance(arr, _cp.ndarray) or hasattr(arr, "get"):
+            return arr.get()
+        return np.asarray(arr)
+
     def visualize_results(
         self,
         results,
@@ -532,21 +540,20 @@ class AmyloidSimulation:
         zip_path = f"{output_path}.zip"
         base_name = os.path.basename(output_path)
 
-        # Convert activation_time from GPU (e.g. CuPy) to NumPy if needed
-        act_np = (
-            activation_time.get()
-            if hasattr(activation_time, "get")
-            else np.asarray(activation_time)
-        ).astype(np.float32)
+        # Convert activation_time and biomarker_results from GPU (CuPy) to NumPy if needed
+        act_np = self._to_numpy(activation_time)
+        affine_np = self._to_numpy(affine)
+        biomarker_np = self._to_numpy(biomarker_results)
+
         activated_mask = np.isfinite(act_np)
         num_activated = int(np.sum(activated_mask))
 
-        # 1. Biomarker saturation over time plot
-        x = np.arange(len(biomarker_results)) * biomarker_frequency
+        # 1. Biomarker saturation over time plot (using NumPy arrays for Matplotlib)
+        x_np = np.arange(len(biomarker_np)) * biomarker_frequency
         fig, ax = plt.subplots()
         ax.plot(
-            x,
-            biomarker_results,
+            x_np,
+            biomarker_np,
             marker="o",
             linestyle="-",
             color="tab:blue",
@@ -565,8 +572,7 @@ class AmyloidSimulation:
         with tempfile.TemporaryDirectory() as tmp_dir:
             with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zipf:
                 for index, frame in enumerate(results):
-                    if hasattr(frame, "get"):
-                        frame = frame.get()
+                    frame_np = self._to_numpy(frame)
 
                     frame_label = (
                         save_frames[index]
@@ -576,16 +582,22 @@ class AmyloidSimulation:
                     frame_filename = f"{base_name}_{frame_label}.nii.gz"
                     temp_file_path = os.path.join(tmp_dir, frame_filename)
 
-                    img = nib.Nifti1Image(frame, affine)
+                    img = nib.Nifti1Image(frame_np, affine_np)
                     nib.save(img, temp_file_path)
                     zipf.write(temp_file_path, arcname=frame_filename)
 
                 # Save activation_time as NIfTI (.nii.gz)
                 act_nii_name = f"{base_name}_activation_time.nii.gz"
                 act_nii_path = os.path.join(tmp_dir, act_nii_name)
-                act_img = nib.Nifti1Image(act_np, affine)
+                act_img = nib.Nifti1Image(act_np, affine_np)
                 nib.save(act_img, act_nii_path)
                 zipf.write(act_nii_path, arcname=act_nii_name)
+
+                # Save activation_time as NumPy (.npy)
+                act_npy_name = f"{base_name}_activation_time.npy"
+                act_npy_path = os.path.join(tmp_dir, act_npy_name)
+                np.save(act_npy_path, act_np)
+                zipf.write(act_npy_path, arcname=act_npy_name)
 
                 # Save biomarker graph
                 zipf.writestr("biomarker_evolution.png", biomarker_buf.getvalue())
