@@ -1,0 +1,29 @@
+io:
+  wm_path: ./wm.nii
+  gm_path: ./gm.nii
+  csf_path: ./csf.nii
+  mask_path: ./anatomy.nii
+  fiber_path: ./fiber.nii
+  seed_path: ./neocortex.nii
+  output_path: ./amyloid_growth_rate_analysis
+
+sim_run:
+  output_freq: 1
+  target_time: 40
+  min_seed_value: 0.001
+  max_seed_value: 0.05
+  save_frames: [5, 10, 20]
+  method: "implicit"
+  implicit_method: "cg"
+  biomarker_frequency: 0.5
+
+sim_core:
+  wm_axn_diff: 3.0
+  wm_ext_diff: 1.5
+  wm_alpha: 1.2
+  gm_axn_diff: 0.0
+  gm_ext_diff: 1.5
+  gm_alpha: 0.6
+
+dependencies:
+  use_gpu: true

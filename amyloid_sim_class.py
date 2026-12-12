@@ -229,6 +229,10 @@ class AmyloidSimulation:
 
         # extra stuff for saving results
         self.save_frames = save_frames
+        self.activation_threshold = 0.95
+        self.activation_time = self.xp.full(
+            self.c.shape, self.xp.nan, dtype=self.xp.float64
+        )
 
     def explicit_ftcs(self):
         self.c = compute_explicit_ftcs_step(
@@ -422,6 +426,7 @@ class AmyloidSimulation:
 
         initial_sim_time_offset = 0.0
 
+        # Initialize once per run (or before loop): NaN means not yet activated (> 0.95)
         step = 0
 
         biomarker_results = []
@@ -439,6 +444,14 @@ class AmyloidSimulation:
 
             current_dt = self.dt
             total_time += current_dt
+            sim_time = total_time + initial_sim_time_offset
+
+            # Record simulation time on first crossing above threshold; once set, never overwrite
+            newly_activated = self.xp.isnan(self.activation_time) & (
+                self.c > self.activation_threshold
+            )
+            if bool(self.xp.any(newly_activated)):
+                self.activation_time[newly_activated] = sim_time
 
             if step % output_freq == 0:
                 # compute maximum concentration
@@ -446,7 +459,7 @@ class AmyloidSimulation:
 
                 print(
                     f"Step {step} ",
-                    f"Sim Time: {total_time + initial_sim_time_offset:.7f} years / {self.target_time} years (+{current_dt:.7e} years), "
+                    f"Sim Time: {sim_time:.7f} years / {self.target_time} years (+{current_dt:.7e} years), "
                     f"Max Concentration: {max_c:.10f}",
                 )
 
@@ -482,7 +495,7 @@ class AmyloidSimulation:
                 )
                 # Ensure the very last state is saved if stopping due to time
                 results.append(self.c.copy())
-                time_steps_list.append(total_time + initial_sim_time_offset)
+                time_steps_list.append(sim_time)
                 break
 
             step += 1
@@ -494,13 +507,20 @@ class AmyloidSimulation:
 
         total_run_time = end_run_time - start_run_time
 
-        return results, time_steps_list, biomarker_results, total_run_time
+        return (
+            results,
+            time_steps_list,
+            self.activation_time.copy(),
+            biomarker_results,
+            total_run_time,
+        )
 
     def visualize_results(
         self,
         results,
         affine,
         save_frames,
+        activation_time,
         biomarker_results,
         biomarker_frequency,
         total_run_time,
@@ -512,7 +532,16 @@ class AmyloidSimulation:
         zip_path = f"{output_path}.zip"
         base_name = os.path.basename(output_path)
 
-        # create the graph to show evolution of biomarker saturation over time
+        # Convert activation_time from GPU (e.g. CuPy) to NumPy if needed
+        act_np = (
+            activation_time.get()
+            if hasattr(activation_time, "get")
+            else np.asarray(activation_time)
+        ).astype(np.float32)
+        activated_mask = np.isfinite(act_np)
+        num_activated = int(np.sum(activated_mask))
+
+        # 1. Biomarker saturation over time plot
         x = np.arange(len(biomarker_results)) * biomarker_frequency
         fig, ax = plt.subplots()
         ax.plot(
@@ -522,35 +551,52 @@ class AmyloidSimulation:
             linestyle="-",
             color="tab:blue",
         )
-
         ax.set_xlabel("Time (years)")
         ax.set_ylabel("Biomarker Saturation (0 - 1)")
         ax.set_title("Biomarker Temporal Evolution")
         ax.grid(True, linestyle="--", alpha=0.6)
         plt.tight_layout()
 
-        img_buffer = io.BytesIO()
-        fig.savefig(img_buffer, format="png", dpi=300)
+        biomarker_buf = io.BytesIO()
+        fig.savefig(biomarker_buf, format="png", dpi=300)
         plt.close(fig)
 
-        # store all the nii files
+        # 2. Store frame NIfTIs, activation_time (.nii.gz and .npy), plot, and summary in ZIP
         with tempfile.TemporaryDirectory() as tmp_dir:
             with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zipf:
                 for index, frame in enumerate(results):
                     if hasattr(frame, "get"):
                         frame = frame.get()
 
-                    frame_filename = f"{base_name}_{save_frames[index]}.nii.gz"
+                    frame_label = (
+                        save_frames[index]
+                        if index < len(save_frames)
+                        else f"final_{index}"
+                    )
+                    frame_filename = f"{base_name}_{frame_label}.nii.gz"
                     temp_file_path = os.path.join(tmp_dir, frame_filename)
 
                     img = nib.Nifti1Image(frame, affine)
                     nib.save(img, temp_file_path)
                     zipf.write(temp_file_path, arcname=frame_filename)
 
-                zipf.writestr("biomarker_evolution.png", img_buffer.getvalue())
+                # Save activation_time as NIfTI (.nii.gz)
+                act_nii_name = f"{base_name}_activation_time.nii.gz"
+                act_nii_path = os.path.join(tmp_dir, act_nii_name)
+                act_img = nib.Nifti1Image(act_np, affine)
+                nib.save(act_img, act_nii_path)
+                zipf.write(act_nii_path, arcname=act_nii_name)
 
-                summary_text = f"Total Run Time: {total_run_time:.2f} seconds\n"
-                zipf.writestr("simulation_info.txt", summary_text)
+                # Save biomarker graph
+                zipf.writestr("biomarker_evolution.png", biomarker_buf.getvalue())
 
-        print(f"Saved {len(results)} frames to {zip_path}")
+                summary_lines = [
+                    f"Total Run Time: {total_run_time:.2f} seconds",
+                    f"Activated Voxels: {num_activated}",
+                ]
+                zipf.writestr("simulation_info.txt", "\n".join(summary_lines) + "\n")
+
+        print(
+            f"Saved {len(results)} frames and activation map (.nii.gz & .npy) to {zip_path}"
+        )
         return zip_path

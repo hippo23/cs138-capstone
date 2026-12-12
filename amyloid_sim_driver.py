@@ -151,8 +151,10 @@ def amyloid_simulation_driver(args):
             gm_mask=gm_mask,
             wm_ext=args.wm_ext_diff,
             wm_axn=args.wm_axn_diff,
+            wm_alpha=args.wm_alpha,
             gm_ext=args.gm_ext_diff,
             gm_axn=args.gm_axn_diff,
+            gm_alpha=args.gm_alpha,
             max_seed_value=args.max_seed_value,
             min_seed_value=args.min_seed_value,
             target_time=args.target_time,
@@ -172,11 +174,13 @@ def amyloid_simulation_driver(args):
     print(f"\n--- Running Simulation for {args.target_time} years ---")
     start_time = time.time()
     try:
-        results, time_steps, biomarker_results, total_run_time = sim.run_simulation(
-            output_freq=args.output_freq,
-            method=method,
-            implicit_method=implicit_method,
-            biomarker_frequency=args.biomarker_frequency,
+        results, time_steps, activation_time, biomarker_results, total_run_time = (
+            sim.run_simulation(
+                output_freq=args.output_freq,
+                method=method,
+                implicit_method=implicit_method,
+                biomarker_frequency=args.biomarker_frequency,
+            )
         )
     except Exception as e:
         print(f"\n--- ERROR occurred during simulation run ---")
@@ -201,6 +205,7 @@ def amyloid_simulation_driver(args):
         _ = sim.visualize_results(
             results=results,
             affine=mask_img.affine,
+            activation_time=activation_time,
             biomarker_results=biomarker_results,
             biomarker_frequency=args.biomarker_frequency,
             save_frames=[
@@ -251,8 +256,10 @@ def load_config(yaml_path: str | Path) -> SimpleNamespace:
         # Simulation Core Arguments
         "wm_axn_diff": core_cfg.get("wm_axn_diff", 3.0),
         "wm_ext_diff": core_cfg.get("wm_ext_diff", 1.5),
+        "wm_alpha": core_cfg.get("wm_alpha", 0.6),
         "gm_axn_diff": core_cfg.get("gm_axn_diff", 0.0),
         "gm_ext_diff": core_cfg.get("gm_ext_diff", 1.5),
+        "gm_alpha": core_cfg.get("wm_alpha", 0.3),
         # Simulation Dependencies
         "use_gpu": bool(dep_cfg.get("use_gpu", False)),
     }
