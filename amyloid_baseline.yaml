@@ -9,12 +9,12 @@ io:
 
 sim_run:
   output_freq: 1
-  target_time: 15
+  target_time: 5
   min_seed_value: 0.001
   max_seed_value: 0.05
-  save_frames: [1, 5, 10]
+  save_frames: []
   method: "implicit"
-  implicit_method: "gauss-seidel"
+  implicit_method: "jacobi"
   biomarker_frequency: 0.5
 
 sim_core:

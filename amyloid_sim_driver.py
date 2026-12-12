@@ -120,8 +120,8 @@ def amyloid_simulation_driver(args):
         method = 1
     elif args.method == "implicit":
         method = 2
-        if args.implicit_method == "jacobian":
-            print("Running method using Implicit Euler: Solved Through Jacobian")
+        if args.implicit_method == "jacobi":
+            print("Running method using Implicit Euler: Solved Through Jacobi")
             implicit_method = 0
         elif args.implicit_method == "gauss-seidel":
             print("Running method using Implicit Euler: Solved Through Gauss-Seidel")

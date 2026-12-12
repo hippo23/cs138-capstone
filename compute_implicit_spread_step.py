@@ -231,7 +231,7 @@ def compute_implicit_jacobian(
     dz,
     dt,
     verbose_midstep=True,
-    tol=10e-9,
+    tol=1e-4,
     step_idx=None,
     max_iter=1000,
 ):
@@ -271,81 +271,76 @@ def compute_implicit_jacobian(
     inv_4dz = 0.25 / dz
 
     x_cf = (
-        # 1. x-gradient component (D_xx -> index [..., 0, 0]): sums across i+1/2 and i-1/2
         (
-            -(diff_ppp[..., 0, 0] + diff_mpp[..., 0, 0])
-            - (diff_pmp[..., 0, 0] + diff_mmp[..., 0, 0])
-            - (diff_ppm[..., 0, 0] + diff_mpm[..., 0, 0])
-            - (diff_pmm[..., 0, 0] + diff_mmm[..., 0, 0])
+            -(diff_ppp_g[..., 0, 0] + diff_mpp_g[..., 0, 0])
+            - (diff_pmp_g[..., 0, 0] + diff_mmp_g[..., 0, 0])
+            - (diff_ppm_g[..., 0, 0] + diff_mpm_g[..., 0, 0])
+            - (diff_pmm_g[..., 0, 0] + diff_mmm_g[..., 0, 0])
         )
         * inv_4dx
-        +
-        # 2. y-gradient component (D_xy -> index [..., 0, 1]): differences across i+1/2 and i-1/2
-        (
-            -(diff_ppp[..., 0, 1] - diff_mpp[..., 0, 1])
-            + (diff_pmp[..., 0, 1] - diff_mmp[..., 0, 1])
-            - (diff_ppm[..., 0, 1] - diff_mpm[..., 0, 1])
-            + (diff_pmm[..., 0, 1] - diff_mmm[..., 0, 1])
+        + (
+            -(diff_ppp_g[..., 0, 1] + diff_mpp_g[..., 0, 1])
+            + (diff_pmp_g[..., 0, 1] - diff_mmp_g[..., 0, 1])
+            - (diff_ppm_g[..., 0, 1] + diff_mpm_g[..., 0, 1])
+            + (diff_pmm_g[..., 0, 1] - diff_mmm_g[..., 0, 1])
         )
         * inv_4dy
-        +
-        # 3. z-gradient component (D_xz -> index [..., 0, 2]): differences across i+1/2 and i-1/2
-        (
-            -(diff_ppp[..., 0, 2] - diff_mpp[..., 0, 2])
-            - (diff_pmp[..., 0, 2] - diff_mmp[..., 0, 2])
-            + (diff_ppm[..., 0, 2] - diff_mpm[..., 0, 2])
-            + (diff_pmm[..., 0, 2] - diff_mmm[..., 0, 2])
+        + (
+            -(diff_ppp_g[..., 0, 2] + diff_mpp_g[..., 0, 2])
+            - (diff_pmp_g[..., 0, 2] - diff_mmp_g[..., 0, 2])
+            + (diff_ppm_g[..., 0, 2] - diff_mpm_g[..., 0, 2])
+            + (diff_pmm_g[..., 0, 2] - diff_mmm_g[..., 0, 2])
         )
         * inv_4dz
     ) * inv_4dx
 
     y_cf = (
         (
-            -(diff_ppp[..., 1, 0] - diff_pmp[..., 1, 0])
-            + (diff_mpp[..., 1, 0] - diff_mmp[..., 1, 0])
-            - (diff_ppm[..., 1, 0] - diff_pmm[..., 1, 0])
-            + (diff_mpm[..., 1, 0] - diff_mmm[..., 1, 0])
+            -(diff_ppp_g[..., 1, 0] + diff_pmp_g[..., 1, 0])
+            + (diff_mpp_g[..., 1, 0] - diff_mmp_g[..., 1, 0])
+            - (diff_ppm_g[..., 1, 0] + diff_mpm_g[..., 1, 0])
+            + (diff_pmm_g[..., 1, 0] - diff_mmm_g[..., 1, 0])
         )
         * inv_4dx
         + (
-            -(diff_ppp[..., 1, 1] + diff_pmp[..., 1, 1])
-            - (diff_mpp[..., 1, 1] + diff_mmp[..., 1, 1])
-            - (diff_ppm[..., 1, 1] + diff_pmm[..., 1, 1])
-            - (diff_mpm[..., 1, 1] + diff_mmm[..., 1, 1])
+            -(diff_ppp_g[..., 1, 1] + diff_pmp_g[..., 1, 1])
+            - (diff_mpp_g[..., 1, 1] + diff_mmp_g[..., 1, 1])
+            - (diff_ppm_g[..., 1, 1] + diff_pmm_g[..., 1, 1])
+            - (diff_mpm_g[..., 1, 1] + diff_mmm_g[..., 1, 1])
         )
         * inv_4dy
         + (
-            -(diff_ppp[..., 1, 2] - diff_pmp[..., 1, 2])
-            - (diff_mpp[..., 1, 2] - diff_mmp[..., 1, 2])
-            + (diff_ppm[..., 1, 2] - diff_pmm[..., 1, 2])
-            + (diff_mpm[..., 1, 2] - diff_mmm[..., 1, 2])
+            -(diff_ppp_g[..., 1, 2] + diff_pmp_g[..., 1, 2])
+            - (diff_mpp_g[..., 1, 2] - diff_mmp_g[..., 1, 2])
+            + (diff_ppm_g[..., 1, 2] - diff_mpm_g[..., 1, 2])
+            + (diff_pmm_g[..., 1, 2] - diff_mmm_g[..., 1, 2])
         )
         * inv_4dz
     ) * inv_4dy
 
     z_cf = (
         (
-            -(diff_ppp[..., 2, 0] - diff_ppm[..., 2, 0])
-            + (diff_mpp[..., 2, 0] - diff_mpm[..., 2, 0])
-            - (diff_pmp[..., 2, 0] - diff_pmm[..., 2, 0])
-            + (diff_mmp[..., 2, 0] - diff_mmm[..., 2, 0])
+            -(diff_ppp_g[..., 2, 0] + diff_ppm_g[..., 2, 0])
+            + (diff_mpp_g[..., 2, 0] - diff_mpm_g[..., 2, 0])
+            - (diff_pmp_g[..., 2, 0] + diff_mmp_g[..., 2, 0])
+            + (diff_pmm_g[..., 2, 0] - diff_mmm_g[..., 2, 0])
         )
         * inv_4dx
         + (
-            -(diff_ppp[..., 2, 1] - diff_ppm[..., 2, 1])
-            - (diff_mpp[..., 2, 1] - diff_mpm[..., 2, 1])
-            + (diff_pmp[..., 2, 1] - diff_pmm[..., 2, 1])
-            + (diff_mmp[..., 2, 1] - diff_mmm[..., 2, 1])
+            -(diff_ppp_g[..., 2, 1] + diff_ppm_g[..., 2, 1])
+            - (diff_mpp_g[..., 2, 1] - diff_mpm_g[..., 2, 1])
+            + (diff_pmp_g[..., 2, 1] - diff_mmp_g[..., 2, 1])
+            + (diff_pmm_g[..., 2, 1] - diff_mmm_g[..., 2, 1])
         )
         * inv_4dy
         + (
-            -(diff_ppp[..., 2, 2] + diff_ppm[..., 2, 2])
-            - (diff_mpp[..., 2, 2] + diff_mpm[..., 2, 2])
-            - (diff_pmp[..., 2, 2] + diff_pmm[..., 2, 2])
-            - (diff_mmp[..., 2, 2] + diff_mmm[..., 2, 2])
+            -(diff_ppp_g[..., 2, 2] + diff_ppm_g[..., 2, 2])
+            - (diff_mpp_g[..., 2, 2] + diff_mpm_g[..., 2, 2])
+            - (diff_pmp_g[..., 2, 2] + diff_pmm_g[..., 2, 2])
+            - (diff_mmp_g[..., 2, 2] + diff_mmm_g[..., 2, 2])
         )
         * inv_4dz
-    ) * inv_4dz
+    )
 
     c000_cf = x_cf + y_cf + z_cf
 
@@ -566,6 +561,7 @@ def compute_implicit_jacobian(
         x_pad[1:-1, 1:-1, 1:-1] = x
 
     return x
+
 
 def compute_implicit_gauss_seidel(
     c,
@@ -937,6 +933,7 @@ def compute_implicit_gauss_seidel(
         r[~valid_g] = 0.0
 
     return x.astype(c.dtype, copy=False)
+
 
 def compute_implicit_conjugate_gradient(
     c,
