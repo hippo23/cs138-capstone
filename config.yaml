@@ -13,6 +13,9 @@ sim_run:
   min_seed_value: 0.001
   max_seed_value: 0.05
   save_frames: [5, 10, 20]
+  method: "implicit"
+  implicit_method: "cg"
+  biomarker_frequency: 0.5
 
 sim_core:
   wm_axn_diff: 3.0
@@ -21,4 +24,4 @@ sim_core:
   gm_ext_diff: 1.5
 
 dependencies:
-  use_gpu: true
+  use_gpu: false

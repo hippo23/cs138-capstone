@@ -1,4 +1,5 @@
 import argparse
+from ctypes import ArgumentError
 import os
 import sys
 import time
@@ -108,6 +109,37 @@ def amyloid_simulation_driver(args):
     wm_mask = valid_mask & (tissue_max == 1)
     gm_mask = valid_mask & (tissue_max == 2)
 
+    method = 0
+    implicit_method = 0
+
+    if args.method == "ftcs":
+        print("Running method using Explicit-FTCS")
+        method = 0
+    elif args.method == "rk4":
+        print("Running method using RK4")
+        method = 1
+    elif args.method == "implicit":
+        method = 2
+        if args.implicit_method == "jacobian":
+            print("Running method using Implicit Euler: Solved Through Jacobian")
+            implicit_method = 0
+        elif args.implicit_method == "gauss-seidel":
+            print("Running method using Implicit Euler: Solved Through Gauss-Seidel")
+            implicit_method = 1
+        elif args.implicit_method == "cg":
+            print(
+                "Running method using Implicit Euler: Solved Through Conjugate Gradient"
+            )
+            implicit_method = 2
+        else:
+            raise ArgumentError(
+                "You did not enter a valid implicit method. Please choose between 'jacobian', 'gauss-siedel', or 'cg' only."
+            )
+    else:
+        raise ArgumentError(
+            "You did not enter a valid method. Please choose between 'ftcs', 'rk4', or 'implicit' only."
+        )
+
     # Initialize Simulation
     print("Initializing simulation...")
     try:
@@ -140,8 +172,11 @@ def amyloid_simulation_driver(args):
     print(f"\n--- Running Simulation for {args.target_time} years ---")
     start_time = time.time()
     try:
-        results, time_steps = sim.run_simulation(
-            output_freq=args.output_freq, method=2, implicit_method=1
+        results, time_steps, biomarker_results, total_run_time = sim.run_simulation(
+            output_freq=args.output_freq,
+            method=method,
+            implicit_method=implicit_method,
+            biomarker_frequency=args.biomarker_frequency,
         )
     except Exception as e:
         print(f"\n--- ERROR occurred during simulation run ---")
@@ -164,7 +199,15 @@ def amyloid_simulation_driver(args):
     print("\n--- Visualizing and Saving Results ---")
     try:
         _ = sim.visualize_results(
-            results=results, affine=mask_img.affine, output_path=args.output_path
+            results=results,
+            affine=mask_img.affine,
+            biomarker_results=biomarker_results,
+            biomarker_frequency=args.biomarker_frequency,
+            save_frames=[
+                frame for frame in args.save_frames if 0 < frame < args.target_time
+            ],
+            total_run_time=total_run_time,
+            output_path=args.output_path,
         )
 
     except ImportError as e:
@@ -202,6 +245,9 @@ def load_config(yaml_path: str | Path) -> SimpleNamespace:
         "min_seed_value": run_cfg.get("min_seed_value", 0.05),
         "max_seed_value": run_cfg.get("max_seed_value", 0.001),
         "save_frames": run_cfg.get("save_frames", None),
+        "method": run_cfg.get("method", "ftcs"),
+        "implicit_method": run_cfg.get("implicit_method", "cg"),
+        "biomarker_frequency": run_cfg.get("biomarker_frequency", 0.5),
         # Simulation Core Arguments
         "wm_axn_diff": core_cfg.get("wm_axn_diff", 3.0),
         "wm_ext_diff": core_cfg.get("wm_ext_diff", 1.5),

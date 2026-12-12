@@ -4,12 +4,15 @@ import nibabel as nib
 import tempfile
 import os
 import zipfile
+import io
+import matplotlib.pyplot as plt
 from compute_explicit_spread_step import (
     compute_explicit_ftcs_step,
     compute_explicit_ftcs_step_slope,
 )
 from compute_implicit_spread_step import (
     compute_implicit_conjugate_gradient,
+    compute_implicit_gauss_seidel,
     compute_implicit_jacobian,
 )
 from scipy.ndimage import gaussian_filter as np_gaussian_filter
@@ -74,6 +77,7 @@ class AmyloidSimulation:
             self.xp = np
 
         self.valid_mask = valid_mask.astype(bool)
+        self.biomarker_maximum = np.sum(valid_mask)
         self.fiber = fiber
         self.wm_mask = wm_mask
         self.gm_mask = gm_mask
@@ -363,7 +367,28 @@ class AmyloidSimulation:
                 self.dx,
                 self.dy,
                 self.dz,
-                self.dt
+                self.dt,
+            )
+        elif method == 1:
+            self.c = compute_implicit_gauss_seidel(
+                self.c,
+                self.valid_mask,
+                self.wm_mask,
+                self.gm_mask,
+                self.wm_alpha,
+                self.gm_alpha,
+                self.diff_ppp,
+                self.diff_mpp,
+                self.diff_pmp,
+                self.diff_ppm,
+                self.diff_mmp,
+                self.diff_mpm,
+                self.diff_pmm,
+                self.diff_mmm,
+                self.dx,
+                self.dy,
+                self.dz,
+                self.dt,
             )
         else:
             self.c = compute_implicit_conjugate_gradient(
@@ -384,10 +409,12 @@ class AmyloidSimulation:
                 self.dx,
                 self.dy,
                 self.dz,
-                self.dt
+                self.dt,
             )
 
-    def run_simulation(self, output_freq=100, method=0, implicit_method=0):
+    def run_simulation(
+        self, output_freq=100, biomarker_frequency=0.5, method=0, implicit_method=0
+    ):
         results = []
         time_steps_list = []
         total_time = 0.0
@@ -396,10 +423,13 @@ class AmyloidSimulation:
         initial_sim_time_offset = 0.0
 
         step = 0
+
+        biomarker_results = []
         while True:
             self.current_step = step
 
             if method == 0:
+                print("")
                 self.explicit_ftcs()
             elif method == 1:
                 self.runge_kutta()
@@ -422,7 +452,29 @@ class AmyloidSimulation:
 
             if len(self.save_frames) > 0 and total_time >= self.save_frames[0]:
                 self.save_frames.pop(0)
-                results.append(self.c.copy())
+                results.append(np.clip(self.c, 0.0, 1.0))
+
+            if total_time >= biomarker_frequency * len(biomarker_results):
+                masked_vals = self.c[self.valid_mask]
+                masked_sum = float(np.sum(masked_vals))
+                biomarker_saturation = masked_sum / self.biomarker_maximum
+
+                c_min = float(np.min(masked_vals)) if masked_vals.size > 0 else np.nan
+                c_max = float(np.max(masked_vals)) if masked_vals.size > 0 else np.nan
+                has_nonfinite = bool(not np.all(np.isfinite(masked_vals)))
+                prev_sat = biomarker_results[-1] if biomarker_results else None
+                delta_sat = (
+                    biomarker_saturation - prev_sat if prev_sat is not None else np.nan
+                )
+
+                print(
+                    f"[DEBUG Biomarker] t={total_time:.4f} (idx={len(biomarker_results)}) | "
+                    f"sum={masked_sum:.6e} / max={self.biomarker_maximum:.6e} | "
+                    f"sat={biomarker_saturation:.6e} (dsat={delta_sat:+.6e}) | "
+                    f"c_range=[{c_min:.4e}, {c_max:.4e}] | nonfinite={has_nonfinite}"
+                )
+
+                biomarker_results.append(biomarker_saturation)
 
             if total_time >= self.target_time:
                 print(
@@ -440,27 +492,65 @@ class AmyloidSimulation:
             f"\nSimulation finished in {end_run_time - start_run_time:.2f} seconds (wall clock)."
         )
 
-        return results, time_steps_list
+        total_run_time = end_run_time - start_run_time
 
-    def visualize_results(self, results, affine, output_path=None):
+        return results, time_steps_list, biomarker_results, total_run_time
+
+    def visualize_results(
+        self,
+        results,
+        affine,
+        save_frames,
+        biomarker_results,
+        biomarker_frequency,
+        total_run_time,
+        output_path=None,
+    ):
         if not output_path:
             return None
 
         zip_path = f"{output_path}.zip"
         base_name = os.path.basename(output_path)
 
+        # create the graph to show evolution of biomarker saturation over time
+        x = np.arange(len(biomarker_results)) * biomarker_frequency
+        fig, ax = plt.subplots()
+        ax.plot(
+            x,
+            biomarker_results,
+            marker="o",
+            linestyle="-",
+            color="tab:blue",
+        )
+
+        ax.set_xlabel("Time (years)")
+        ax.set_ylabel("Biomarker Saturation (0 - 1)")
+        ax.set_title("Biomarker Temporal Evolution")
+        ax.grid(True, linestyle="--", alpha=0.6)
+        plt.tight_layout()
+
+        img_buffer = io.BytesIO()
+        fig.savefig(img_buffer, format="png", dpi=300)
+        plt.close(fig)
+
+        # store all the nii files
         with tempfile.TemporaryDirectory() as tmp_dir:
             with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zipf:
                 for index, frame in enumerate(results):
                     if hasattr(frame, "get"):
                         frame = frame.get()
 
-                    frame_filename = f"{base_name}_{index}.nii.gz"
+                    frame_filename = f"{base_name}_{save_frames[index]}.nii.gz"
                     temp_file_path = os.path.join(tmp_dir, frame_filename)
 
                     img = nib.Nifti1Image(frame, affine)
                     nib.save(img, temp_file_path)
                     zipf.write(temp_file_path, arcname=frame_filename)
+
+                zipf.writestr("biomarker_evolution.png", img_buffer.getvalue())
+
+                summary_text = f"Total Run Time: {total_run_time:.2f} seconds\n"
+                zipf.writestr("simulation_info.txt", summary_text)
 
         print(f"Saved {len(results)} frames to {zip_path}")
         return zip_path
