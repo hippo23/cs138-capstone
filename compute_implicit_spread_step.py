@@ -591,30 +591,30 @@ def compute_implicit_gauss_seidel(
     step_tag = f"step {step_idx}" if step_idx is not None else "step"
     if verbose_midstep:
         print(
-            f"--- {step_tag} started (shape={c.shape}, dtype=float64, backend={xp.__name__}) ---",
+            f"--- {step_tag} started (shape={c.shape}, dtype=float32, backend={xp.__name__}) ---",
             flush=True,
         )
 
-    c_g = xp.asarray(c, dtype=xp.float64)
+    c_g = xp.asarray(c, dtype=xp.float32)
     valid_g = xp.asarray(valid_mask, dtype=bool)
     wm_g = xp.asarray(wm_mask, dtype=bool)
     gm_g = xp.asarray(gm_mask, dtype=bool)
 
-    diff_ppp_g = xp.asarray(diff_ppp, dtype=xp.float64)
-    diff_mpp_g = xp.asarray(diff_mpp, dtype=xp.float64)
-    diff_pmp_g = xp.asarray(diff_pmp, dtype=xp.float64)
-    diff_ppm_g = xp.asarray(diff_ppm, dtype=xp.float64)
-    diff_mmp_g = xp.asarray(diff_mmp, dtype=xp.float64)
-    diff_mpm_g = xp.asarray(diff_mpm, dtype=xp.float64)
-    diff_pmm_g = xp.asarray(diff_pmm, dtype=xp.float64)
-    diff_mmm_g = xp.asarray(diff_mmm, dtype=xp.float64)
+    diff_ppp_g = xp.asarray(diff_ppp, dtype=xp.float32)
+    diff_mpp_g = xp.asarray(diff_mpp, dtype=xp.float32)
+    diff_pmp_g = xp.asarray(diff_pmp, dtype=xp.float32)
+    diff_ppm_g = xp.asarray(diff_ppm, dtype=xp.float32)
+    diff_mmp_g = xp.asarray(diff_mmp, dtype=xp.float32)
+    diff_mpm_g = xp.asarray(diff_mpm, dtype=xp.float32)
+    diff_pmm_g = xp.asarray(diff_pmm, dtype=xp.float32)
+    diff_mmm_g = xp.asarray(diff_mmm, dtype=xp.float32)
 
     dx = float(dx)
     dy = float(dy)
     dz = float(dz)
     dt = float(dt)
 
-    alpha = xp.zeros(c_g.shape, dtype=xp.float64)
+    alpha = xp.zeros(c_g.shape, dtype=xp.float32)
     alpha[wm_g] = float(wm_alpha)
     alpha[gm_g] = float(gm_alpha)
 
@@ -632,14 +632,14 @@ def compute_implicit_gauss_seidel(
         )
         * inv_4dx
         + (
-            -(diff_ppp_g[..., 0, 1] + diff_mpp_g[..., 0, 1])
+            -(diff_ppp_g[..., 0, 1] - diff_mpp_g[..., 0, 1])
             + (diff_pmp_g[..., 0, 1] - diff_mmp_g[..., 0, 1])
-            - (diff_ppm_g[..., 0, 1] + diff_mpm_g[..., 0, 1])
+            - (diff_ppm_g[..., 0, 1] - diff_mpm_g[..., 0, 1])
             + (diff_pmm_g[..., 0, 1] - diff_mmm_g[..., 0, 1])
         )
         * inv_4dy
         + (
-            -(diff_ppp_g[..., 0, 2] + diff_mpp_g[..., 0, 2])
+            -(diff_ppp_g[..., 0, 2] - diff_mpp_g[..., 0, 2])
             - (diff_pmp_g[..., 0, 2] - diff_mmp_g[..., 0, 2])
             + (diff_ppm_g[..., 0, 2] - diff_mpm_g[..., 0, 2])
             + (diff_pmm_g[..., 0, 2] - diff_mmm_g[..., 0, 2])
@@ -649,10 +649,10 @@ def compute_implicit_gauss_seidel(
 
     y_cf = (
         (
-            -(diff_ppp_g[..., 1, 0] + diff_pmp_g[..., 1, 0])
+            -(diff_ppp_g[..., 1, 0] - diff_pmp_g[..., 1, 0])
             + (diff_mpp_g[..., 1, 0] - diff_mmp_g[..., 1, 0])
-            - (diff_ppm_g[..., 1, 0] + diff_mpm_g[..., 1, 0])
-            + (diff_pmm_g[..., 1, 0] - diff_mmm_g[..., 1, 0])
+            - (diff_ppm_g[..., 1, 0] - diff_pmm_g[..., 1, 0])
+            + (diff_mpm_g[..., 1, 0] - diff_mmm_g[..., 1, 0])
         )
         * inv_4dx
         + (
@@ -663,27 +663,27 @@ def compute_implicit_gauss_seidel(
         )
         * inv_4dy
         + (
-            -(diff_ppp_g[..., 1, 2] + diff_pmp_g[..., 1, 2])
+            -(diff_ppp_g[..., 1, 2] - diff_pmp_g[..., 1, 2])
             - (diff_mpp_g[..., 1, 2] - diff_mmp_g[..., 1, 2])
-            + (diff_ppm_g[..., 1, 2] - diff_mpm_g[..., 1, 2])
-            + (diff_pmm_g[..., 1, 2] - diff_mmm_g[..., 1, 2])
+            + (diff_ppm_g[..., 1, 2] - diff_pmm_g[..., 1, 2])
+            + (diff_mpm_g[..., 1, 2] - diff_mmm_g[..., 1, 2])
         )
         * inv_4dz
     ) * inv_4dy
 
     z_cf = (
         (
-            -(diff_ppp_g[..., 2, 0] + diff_ppm_g[..., 2, 0])
+            -(diff_ppp_g[..., 2, 0] - diff_ppm_g[..., 2, 0])
             + (diff_mpp_g[..., 2, 0] - diff_mpm_g[..., 2, 0])
-            - (diff_pmp_g[..., 2, 0] + diff_mmp_g[..., 2, 0])
-            + (diff_pmm_g[..., 2, 0] - diff_mmm_g[..., 2, 0])
+            - (diff_pmp_g[..., 2, 0] - diff_pmm_g[..., 2, 0])
+            + (diff_mmp_g[..., 2, 0] - diff_mmm_g[..., 2, 0])
         )
         * inv_4dx
         + (
-            -(diff_ppp_g[..., 2, 1] + diff_ppm_g[..., 2, 1])
+            -(diff_ppp_g[..., 2, 1] - diff_ppm_g[..., 2, 1])
             - (diff_mpp_g[..., 2, 1] - diff_mpm_g[..., 2, 1])
-            + (diff_pmp_g[..., 2, 1] - diff_mmp_g[..., 2, 1])
-            + (diff_pmm_g[..., 2, 1] - diff_mmm_g[..., 2, 1])
+            + (diff_pmp_g[..., 2, 1] - diff_pmm_g[..., 2, 1])
+            + (diff_mmp_g[..., 2, 1] - diff_mmm_g[..., 2, 1])
         )
         * inv_4dy
         + (
@@ -696,6 +696,7 @@ def compute_implicit_gauss_seidel(
     ) * inv_4dz
 
     c000_cf = x_cf + y_cf + z_cf
+
     denom = 1.0 - dt * c000_cf
 
     b = dt * alpha * c_g * (1.0 - c_g) + c_g
