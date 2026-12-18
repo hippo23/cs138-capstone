@@ -270,6 +270,7 @@ def compute_implicit_jacobian(
     inv_4dy = 0.25 / dy
     inv_4dz = 0.25 / dz
 
+    # Exact partial derivative of div_flux wrt c_000 (diagonal + corrected cross-terms)
     x_cf = (
         (
             -(diff_ppp_g[..., 0, 0] + diff_mpp_g[..., 0, 0])
@@ -279,14 +280,14 @@ def compute_implicit_jacobian(
         )
         * inv_4dx
         + (
-            -(diff_ppp_g[..., 0, 1] + diff_mpp_g[..., 0, 1])
+            -(diff_ppp_g[..., 0, 1] - diff_mpp_g[..., 0, 1])
             + (diff_pmp_g[..., 0, 1] - diff_mmp_g[..., 0, 1])
-            - (diff_ppm_g[..., 0, 1] + diff_mpm_g[..., 0, 1])
+            - (diff_ppm_g[..., 0, 1] - diff_mpm_g[..., 0, 1])
             + (diff_pmm_g[..., 0, 1] - diff_mmm_g[..., 0, 1])
         )
         * inv_4dy
         + (
-            -(diff_ppp_g[..., 0, 2] + diff_mpp_g[..., 0, 2])
+            -(diff_ppp_g[..., 0, 2] - diff_mpp_g[..., 0, 2])
             - (diff_pmp_g[..., 0, 2] - diff_mmp_g[..., 0, 2])
             + (diff_ppm_g[..., 0, 2] - diff_mpm_g[..., 0, 2])
             + (diff_pmm_g[..., 0, 2] - diff_mmm_g[..., 0, 2])
@@ -296,10 +297,10 @@ def compute_implicit_jacobian(
 
     y_cf = (
         (
-            -(diff_ppp_g[..., 1, 0] + diff_pmp_g[..., 1, 0])
+            -(diff_ppp_g[..., 1, 0] - diff_pmp_g[..., 1, 0])
             + (diff_mpp_g[..., 1, 0] - diff_mmp_g[..., 1, 0])
-            - (diff_ppm_g[..., 1, 0] + diff_mpm_g[..., 1, 0])
-            + (diff_pmm_g[..., 1, 0] - diff_mmm_g[..., 1, 0])
+            - (diff_ppm_g[..., 1, 0] - diff_pmm_g[..., 1, 0])
+            + (diff_mpm_g[..., 1, 0] - diff_mmm_g[..., 1, 0])
         )
         * inv_4dx
         + (
@@ -310,27 +311,27 @@ def compute_implicit_jacobian(
         )
         * inv_4dy
         + (
-            -(diff_ppp_g[..., 1, 2] + diff_pmp_g[..., 1, 2])
+            -(diff_ppp_g[..., 1, 2] - diff_pmp_g[..., 1, 2])
             - (diff_mpp_g[..., 1, 2] - diff_mmp_g[..., 1, 2])
-            + (diff_ppm_g[..., 1, 2] - diff_mpm_g[..., 1, 2])
-            + (diff_pmm_g[..., 1, 2] - diff_mmm_g[..., 1, 2])
+            + (diff_ppm_g[..., 1, 2] - diff_pmm_g[..., 1, 2])
+            + (diff_mpm_g[..., 1, 2] - diff_mmm_g[..., 1, 2])
         )
         * inv_4dz
     ) * inv_4dy
 
     z_cf = (
         (
-            -(diff_ppp_g[..., 2, 0] + diff_ppm_g[..., 2, 0])
+            -(diff_ppp_g[..., 2, 0] - diff_ppm_g[..., 2, 0])
             + (diff_mpp_g[..., 2, 0] - diff_mpm_g[..., 2, 0])
-            - (diff_pmp_g[..., 2, 0] + diff_mmp_g[..., 2, 0])
-            + (diff_pmm_g[..., 2, 0] - diff_mmm_g[..., 2, 0])
+            - (diff_pmp_g[..., 2, 0] - diff_pmm_g[..., 2, 0])
+            + (diff_mmp_g[..., 2, 0] - diff_mmm_g[..., 2, 0])
         )
         * inv_4dx
         + (
-            -(diff_ppp_g[..., 2, 1] + diff_ppm_g[..., 2, 1])
+            -(diff_ppp_g[..., 2, 1] - diff_ppm_g[..., 2, 1])
             - (diff_mpp_g[..., 2, 1] - diff_mpm_g[..., 2, 1])
-            + (diff_pmp_g[..., 2, 1] - diff_mmp_g[..., 2, 1])
-            + (diff_pmm_g[..., 2, 1] - diff_mmm_g[..., 2, 1])
+            + (diff_pmp_g[..., 2, 1] - diff_pmm_g[..., 2, 1])
+            + (diff_mmp_g[..., 2, 1] - diff_mmm_g[..., 2, 1])
         )
         * inv_4dy
         + (
@@ -340,7 +341,7 @@ def compute_implicit_jacobian(
             - (diff_mmp_g[..., 2, 2] + diff_mmm_g[..., 2, 2])
         )
         * inv_4dz
-    )
+    ) * inv_4dz
 
     c000_cf = x_cf + y_cf + z_cf
 
