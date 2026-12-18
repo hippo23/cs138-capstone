@@ -1,1 +1,11 @@
 venv
+with_axonal.nii
+no_axonal.nii
+__pycache__
+
+__pycache__/
+*.py[cod]
+.venv/
+*.png
+valid_fibers.nii
+40.nii
